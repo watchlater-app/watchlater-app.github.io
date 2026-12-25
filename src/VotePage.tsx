@@ -1,13 +1,15 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { byId, friends, groupName, ME, type Title } from './data'
 import { useStore } from './store'
-import { Glow, People, Poster, Scene } from './ui'
-import { afterCuts, candidates, countVotes, MAX_NOMINATIONS, pickWinner, type ByMember } from './vote'
+import { Table } from './Table'
+import { Ticket } from './Ticket'
+import { Avatar, Glow, person, Poster, Scene } from './ui'
+import { afterCuts, candidates, MAX_NOMINATIONS, pickWinner, type ByMember } from './vote'
 
 const heads = {
-  suggest: ['Suggest up to two', 'Pick from the shared list.'],
-  cut: ['Cross one out', 'Which one do you not want tonight?'],
+  suggest: ['Put up to two on the table', 'Your friends already chose theirs.'],
+  cut: ['Cross one out', 'Everyone removes one movie.'],
   vote: ['Now vote', 'One each. A tie is settled by chance.'],
   result: ['Tonight', ''],
 } as const
@@ -22,9 +24,15 @@ function friendCuts(all: string[]): ByMember<string> {
   return out
 }
 
+const known = (ids: string[]) => ids.map(byId).filter((t): t is Title => !!t)
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export function VotePage() {
   const { vote, setVote, resetVote, group } = useStore()
+  const [sliding, setSliding] = useState(false)
+  const [fresh, setFresh] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const edge = useRef<HTMLDivElement>(null)
   const first = useRef(true)
 
   useEffect(() => {
@@ -33,35 +41,62 @@ export function VotePage() {
   }, [vote.step])
 
   const all = candidates({ ...Object.fromEntries(friends.map((f) => [f.id, f.suggests])), [ME]: vote.suggested })
-  const left = vote.cut ? afterCuts(all, { [ME]: vote.cut, ...friendCuts(all.filter((id) => id !== vote.cut)) }) : all
+  const cuts: ByMember<string> = vote.cut ? { [ME]: vote.cut, ...friendCuts(all.filter((id) => id !== vote.cut)) } : {}
+  const left = vote.cut ? afterCuts(all, cuts) : all
+  const crossed = all.filter((id) => !left.includes(id))
   const ballots: ByMember<string> = Object.fromEntries(friends.map((f) => [f.id, f.suggests.find((id) => left.includes(id)) ?? left[0] ?? '']))
   if (vote.ballot) ballots[ME] = vote.ballot
 
-  const pool = vote.step === 'suggest' ? group.map((g) => g.id) : vote.step === 'cut' ? all : left
-  const chosen = vote.step === 'suggest' ? vote.suggested : [vote.step === 'cut' ? vote.cut : vote.ballot]
+  const pool = known(vote.step === 'suggest' ? group.map((g) => g.id) : vote.step === 'cut' ? all : left)
+  const chosen = vote.step === 'suggest' ? vote.suggested : [vote.step === 'cut' ? vote.cut : vote.ballot].filter((x): x is string => !!x)
+  const picked = byId(chosen[0] ?? '')
+  const winner = byId(vote.winner ?? '')
 
-  function choose(id: string) {
-    if (vote.step === 'suggest') {
-      const has = vote.suggested.includes(id)
-      if (!has && vote.suggested.length >= MAX_NOMINATIONS) return
-      setVote({ suggested: has ? vote.suggested.filter((x) => x !== id) : [...vote.suggested, id] })
-    } else setVote(vote.step === 'cut' ? { cut: id } : { ballot: id })
+  const by = (id: string) => [...friends.filter((f) => f.suggests.includes(id)).map((f) => f.id), ...(vote.step !== 'suggest' && vote.suggested.includes(id) ? [ME] : [])]
+  const cutter = (id: string) => Object.keys(cuts).find((who) => cuts[who] === id)
+
+  function choose({ id }: Title) {
+    if (sliding) return
+    if (vote.step === 'suggest') setVote({ suggested: vote.suggested.includes(id) ? vote.suggested.filter((x) => x !== id) : [...vote.suggested, id] })
+    else setVote(vote.step === 'cut' ? { cut: id } : { ballot: id })
   }
 
-  function next() {
+  /** Crossed-out posters slide off the table and under the glass edge. */
+  async function slideAway() {
+    const to = edge.current?.getBoundingClientRect()
+    if (!to || calm()) return
+    setSliding(true)
+    const mine = [...crossed].sort((a, b) => Number(b === vote.cut) - Number(a === vote.cut))
+    await Promise.allSettled(mine.map((id, i) => {
+      const card = document.querySelector<HTMLElement>(`[data-card="${id}"]`)
+      if (!card) return
+      card.classList.add('crossed')
+      const r = card.getBoundingClientRect()
+      const x = innerWidth / 2 - (r.left + r.width / 2) + (i - (mine.length - 1) / 2) * 60
+      return card.animate(
+        [{ translate: '0 0' }, { translate: '0 -10px', offset: 0.35 }, { translate: `${x}px ${to.top - r.top + 8}px`, scale: '0.7' }],
+        { duration: 620, delay: i * 90, easing: 'cubic-bezier(0.5, 0, 0.3, 1)', fill: 'forwards' },
+      ).finished
+    }))
+    setSliding(false)
+  }
+
+  async function next() {
     if (vote.step === 'suggest') setVote({ step: 'cut' })
-    else if (vote.step === 'cut') setVote({ step: 'vote' })
-    else {
+    else if (vote.step === 'cut') {
+      await slideAway()
+      setVote({ step: 'vote' })
+      scrollTo({ top: 0 })
+    } else {
       const w = pickWinner(left, ballots)
-      if (w) setVote({ step: 'result', winner: w.id, tied: w.tied })
+      if (!w) return
+      setFresh(true)
+      setVote({ step: 'result', winner: w.id, tied: w.tied, ballots, decided: Date.now() })
+      scrollTo({ top: 0 })
     }
   }
 
-  const [title, hint] = heads[vote.step]
-  const winner = byId(vote.winner ?? '')
-
   if (vote.step === 'result' && winner) {
-    const counts = countVotes(left, ballots)
     return (
       <div className="result">
         <Glow t={winner} />
@@ -71,42 +106,53 @@ export function VotePage() {
             <h1 ref={heading} tabIndex={-1}>{winner.title}</h1>
           </div>
         </div>
-        <Link to={`/title/${winner.id}`} className="winner"><Poster t={winner} /></Link>
-        {vote.tied && <p>It was a tie, so chance decided.</p>}
-        <ul className="tally glass">
-          {left.map(byId).filter((t): t is Title => !!t).sort((a, b) => counts[b.id]! - counts[a.id]!).map((t) => (
-            <li key={t.id}><span>{t.title}</span><People ids={Object.entries(ballots).filter(([, v]) => v === t.id).map(([who]) => who)} /></li>
-          ))}
-        </ul>
-        <button className="btn" onClick={resetVote}>Start again</button>
+        <Ticket t={winner} vote={vote} fresh={fresh} />
+        {vote.tied && <p className="hint">It was a tie, so chance decided.</p>}
+        <div className="actions">
+          <Link className="btn main" to={`/title/${winner.id}`}>About the movie</Link>
+          <button className="btn" onClick={() => { setFresh(false); resetVote() }}>Vote again</button>
+        </div>
       </div>
     )
   }
 
+  const [title, hint] = heads[vote.step]
+  const under = vote.step === 'vote' ? known(crossed) : []
+  const action = {
+    suggest: vote.suggested.length ? `Suggest ${known(vote.suggested).map((t) => t.title).join(' and ')}` : 'Skip, I have no suggestion',
+    cut: picked ? `Cross out ${picked.title}` : 'Choose one to cross out',
+    vote: picked ? `Vote for ${picked.title}` : 'Choose one to vote for',
+    result: '',
+  }[vote.step]
+
   return (
-    <>
-      <Glow t={byId(chosen.at(-1) ?? '') ?? byId(pool[0] ?? '')} />
+    <div className="voting">
+      <Glow t={picked ?? pool[0]} />
       <div className="steps"><span>Step {['suggest', 'cut', 'vote'].indexOf(vote.step) + 1} of 3</span><Link to="/group">Finish later</Link></div>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       <p className="hint">{hint}</p>
-      <div className={`grid pick pick-${vote.step} ${pool.length < 5 ? 'few' : ''}`}>
-        {pool.map((id) => {
-          const t = byId(id)
-          if (!t) return null
-          const on = chosen.includes(id)
-          const by = friends.filter((f) => f.suggests.includes(id)).map((f) => f.id)
-          if (vote.step !== 'suggest' && vote.suggested.includes(id)) by.push(ME)
-          return (
-            <button key={id} className="pick-one" aria-pressed={on} aria-label={t.title} disabled={vote.step === 'suggest' && !on && vote.suggested.length >= MAX_NOMINATIONS} onClick={() => choose(id)}>
-              <Poster t={t}><People ids={by} /></Poster>
-            </button>
-          )
-        })}
+      <Table
+        key={vote.step}
+        items={pool}
+        chosen={chosen}
+        by={by}
+        onPick={choose}
+        label={title}
+        locked={(id) => vote.step === 'suggest' && vote.suggested.length >= MAX_NOMINATIONS && !vote.suggested.includes(id)}
+      />
+      {under.length > 0 && (
+        <p className="crossed-list">{under.map((t) => <span key={t.id}><Avatar id={cutter(t.id) ?? ''} /> {person(cutter(t.id) ?? '').name} crossed out <b>{t.title}</b></span>)}</p>
+      )}
+      <Under items={under} />
+      <div className="edge glass" ref={edge}>
+        {/* The same posters again, shifted and a little larger, the way thick glass bends what is under it. */}
+        <Under items={under} bent />
+        <button className="btn main" disabled={sliding || (vote.step !== 'suggest' && !picked)} onClick={next}><span>{action}</span></button>
       </div>
-      <div className="dock glass">
-        <span role="status">{vote.step === 'suggest' ? `${vote.suggested.length} of ${MAX_NOMINATIONS} chosen` : byId(chosen[0] ?? '')?.title ?? 'Choose one'}</span>
-        <button className="btn main" disabled={vote.step !== 'suggest' && !chosen[0]} onClick={next}>{{ suggest: vote.suggested.length ? 'Next' : 'Skip', cut: 'Cross it out', vote: 'Vote', result: '' }[vote.step]}</button>
-      </div>
-    </>
+    </div>
   )
+}
+
+function Under({ items, bent = false }: { items: Title[]; bent?: boolean }) {
+  return <div className={`under ${bent ? 'bent' : ''}`} aria-hidden="true">{items.map((t) => <Poster key={t.id} t={t} bare />)}</div>
 }
