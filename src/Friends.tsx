@@ -1,16 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { seatColors, type Profile } from './auth'
 import { Face } from './Face'
+import { FindById } from './FindById'
 import { supabase } from './supabase'
 
 interface Person extends Profile { id: string }
-
-const answers: Record<string, string> = {
-  asked: 'Request sent. You will see each other once they accept.',
-  friends: 'You are friends now.',
-  self: 'That is your own ID.',
-  unknown: 'Nobody has that ID. Check it and try again.',
-}
 
 const pretty = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`
 
@@ -20,7 +14,6 @@ export function Friends({ id }: { id: string }) {
   const [friends, setFriends] = useState<Person[]>([])
   const [requests, setRequests] = useState<Person[]>([])
   const [failed, setFailed] = useState(false)
-  const [typed, setTyped] = useState('')
   const [said, setSaid] = useState('')
   const [removing, setRemoving] = useState('')
   const [copied, setCopied] = useState(false)
@@ -47,14 +40,6 @@ export function Friends({ id }: { id: string }) {
     return () => document.removeEventListener('visibilitychange', back)
   }, [load])
 
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    const { data, error } = await supabase.rpc('add_friend', { friend_code: typed })
-    setSaid(error ? "That didn't go through. Try again." : answers[data] ?? '')
-    if (!error && (data === 'asked' || data === 'friends')) setTyped('')
-    load()
-  }
-
   async function accept(who: Person) {
     const { error } = await supabase.from('friendships').update({ accepted: true }).eq('from_id', who.id).eq('to_id', id)
     setSaid(error ? "That didn't go through. Try again." : `You and ${who.name} are friends now.`)
@@ -74,7 +59,7 @@ export function Friends({ id }: { id: string }) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      setSaid('Copying is blocked here. Press and hold the ID to copy it.')
+      setSaid('Copying is blocked here. Select the ID and copy it yourself.')
     }
   }
 
@@ -90,13 +75,7 @@ export function Friends({ id }: { id: string }) {
           <button className="btn" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
         </div>
       )}
-      <form className="labelled" onSubmit={add}>
-        <label htmlFor="friend-code">Add a friend by their ID</label>
-        <div className="add-friend">
-          <div className="field"><input id="friend-code" value={typed} onChange={(e) => setTyped(e.target.value)} required maxLength={12} placeholder="ABCD-2345" autoComplete="off" autoCapitalize="characters" spellCheck={false} /></div>
-          <button className="btn main">Add</button>
-        </div>
-      </form>
+      <FindById onChange={load} />
       <p className="said" role="status">{said}</p>
       {requests.map((p) => (
         <div key={p.id} className="line">

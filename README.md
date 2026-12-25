@@ -8,7 +8,7 @@ This is an early version. Without an account you see 12 sample titles, and your 
 
 ## Friends
 
-Everyone gets a friend ID to share. You see each other only after the other person accepts. Nobody can search for people, and nobody sees your email. The rules are in `supabase/migrations`.
+Everyone gets a friend ID to share. Typing one shows the name and character it belongs to, and only the full ID works. You become friends only after the other person accepts. Nobody can search for people, and nobody sees your email. The rules are in `supabase/migrations`.
 
 ## Groups
 
@@ -26,7 +26,7 @@ Without a name in mind, look through this week's popular movies and series, or o
 2. Everyone can cross one out, until two are left.
 3. Everyone votes once. A tie is settled by chance.
 
-Nobody has to be there at the same time. Once two people have done a step, anyone can move on, and the app first says who would miss out. The rules run in the database, so no phone can skip a step or see votes early.
+Nobody has to be there at the same time. Once two people have done a step, anyone can move on, and the app first says who would miss out. The rules run in the database, so nobody can skip a step or see votes early.
 
 ## Next
 
