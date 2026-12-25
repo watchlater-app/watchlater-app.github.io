@@ -101,13 +101,15 @@ const SHOWS = [10763, 10764, 10767]
 /** Popular titles of one category, movies and series mixed, leaving out the ones almost nobody has rated. */
 async function inRoom(name: string) {
   const wanted = Object.entries(rooms[name])
-  const pages = await Promise.all(wanted.flatMap(([type, params]) => ['1', '2'].map(async (page) => {
-    const { results } = await tmdb(`discover/${type}`, { ...params, page, sort_by: 'popularity.desc', include_adult: 'false', 'vote_count.gte': name === 'documentary' || name === 'anime' ? '50' : '200' })
+  const lists = await Promise.all(wanted.map(async ([type, params]) => {
+    const pages = await Promise.all(['1', '2'].map((page) => tmdb(`discover/${type}`, { ...params, page, sort_by: 'popularity.desc', include_adult: 'false', 'vote_count.gte': name === 'documentary' || name === 'anime' ? '50' : '200' })))
     // deno-lint-ignore no-explicit-any
-    return results.filter((raw: any) => name === 'documentary' || !raw.genre_ids?.some((g: number) => SHOWS.includes(g))).map((raw: any) => ({ raw, type }))
-  })))
-  const titles = pages.flat().sort((a, b) => b.raw.popularity - a.raw.popularity).map(({ raw, type }) => shape(raw, type))
-  return once(titles).slice(0, 40)
+    const fits = pages.flatMap((p) => p.results).filter((raw: any) => name === 'documentary' || !raw.genre_ids?.some((g: number) => SHOWS.includes(g)))
+    // Half movies and half series: series are more popular on TMDB and would push the movies out.
+    // deno-lint-ignore no-explicit-any
+    return once(fits.map((raw: any) => ({ id: `${type}-${raw.id}`, raw, type }))).slice(0, 40 / wanted.length)
+  }))
+  return lists.flat().sort((a, b) => b.raw.popularity - a.raw.popularity).map(({ raw, type }) => shape(raw, type))
 }
 
 interface Provider { provider_id: number; provider_name: string; logo_path: string | null }

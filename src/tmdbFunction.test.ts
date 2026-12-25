@@ -30,6 +30,7 @@ beforeAll(async () => {
       credits: { crew: [{ name: 'Denis Villeneuve', job: 'Director' }, { name: 'Someone', job: 'Editor' }], cast: Array.from({ length: 14 }, (_, i) => ({ name: `Actor ${i}`, character: i ? undefined : 'Louise', profile_path: i ? null : '/a.jpg' })) },
       videos: { results: [{ site: 'Vimeo', type: 'Trailer', key: 'vimeo123' }, { site: 'YouTube', type: 'Clip', key: 'clip1234' }, { site: 'YouTube', type: 'Trailer', key: 'bad"key<>' }, { site: 'YouTube', type: 'Trailer', key: 'second_1' }, { site: 'YouTube', type: 'Trailer', key: 'offic-al1', official: true }] } })
     if (url.pathname.endsWith('/tv/95396')) return json({ ...show, created_by: [{ name: 'Dan Erickson' }], vote_average: 9, vote_count: 3 })
+    if (url.searchParams.get('with_genres') === '18') return json({ results: Array.from({ length: 20 }, (_, i) => ({ ...(url.pathname.endsWith('/tv') ? show : raw), id: Number(url.searchParams.get('page')) * 100 + i, popularity: url.pathname.endsWith('/tv') ? 900 : 1 })) })
     if (url.pathname.endsWith('/discover/tv') && url.searchParams.get('with_genres') === '35') return json({ results: [{ ...show, popularity: 9 }, { ...show, id: 1, name: 'A talk show', genre_ids: [35, 10767], popularity: 99 }] })
     if (url.pathname.includes('/discover/')) return json({ results: [url.pathname.endsWith('/tv') ? { ...show, media_type: undefined, popularity: 9 } : { ...raw, media_type: undefined, popularity: 5 }] })
     return json({ results: [raw, { id: 1, media_type: 'person', name: 'Amy Adams' }, show] })
@@ -80,6 +81,13 @@ test('comedy has no talk shows, and thriller is movies only', async () => {
   const names = async (room: string) => (await (await get(`room=${room}`)).json()).titles.map((t: { title: string }) => t.title)
   expect(await names('comedy')).toEqual(['Severance', 'Arrival'])
   expect(await names('thriller')).toEqual(['Arrival'])
+})
+
+test('popular series do not push the movies out of a category', async () => {
+  const { titles } = await (await get('room=drama')).json()
+  const ids: string[] = titles.map((t: { id: string }) => t.id)
+  expect(ids.filter((id) => id.startsWith('movie-'))).toHaveLength(20)
+  expect(new Set(ids).size).toBe(40)
 })
 
 test('search returns movies and series, never people, and never the token', async () => {
