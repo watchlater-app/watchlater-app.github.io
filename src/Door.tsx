@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { seatColors, useAuth, type Profile, type SeatColor } from './auth'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { newReset, seatColors, sendCode, useAuth, type Profile, type SeatColor } from './auth'
 import { titles } from './data'
 import { Face, faces, type FaceName } from './Face'
 import { afterDoor } from './GroupPages'
@@ -184,7 +184,53 @@ export function Login() {
         {problem && <p className="problem" role="alert">{problem}</p>}
         <button className="btn main wide" aria-disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
       </form>
+      <p className="other"><Link to="/forgot" state={{ email: email.trim() }}>Forgot password?</Link></p>
       <p className="other">New here? <Link to="/join">Create account</Link></p>
+    </Door>
+  )
+}
+
+export function Forgot() {
+  const { logIn } = useAuth()
+  const go = useNavigate()
+  const [email, setEmail] = useState(String(useLocation().state?.email ?? ''))
+  const [sent, setSent] = useState(false)
+  const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
+  const [reset, setReset] = useState(() => newReset())
+  const ask = useSubmit(() => sendCode(email.trim()), () => setSent(true))
+  const save = useSubmit(async () => (await reset(email.trim(), code, password)) ?? (await logIn(email.trim(), password)), () => go(afterDoor(), { replace: true }))
+  const again = () => { setReset(() => newReset()); setCode(''); setSent(false) }
+
+  if (!sent) {
+    return (
+      <Door ticket={<SeatTicket top="Your seat" main="We kept it for you" />} back={() => go('/login')}>
+        <h1>Forgot your password?</h1>
+        <p>We'll email you a code to set a new one.</p>
+        <form onSubmit={ask.submit}>
+          <Email value={email} onChange={setEmail} />
+          {ask.problem && <p className="problem" role="alert">{ask.problem}</p>}
+          <button className="btn main wide" aria-disabled={ask.busy}>{ask.busy ? 'Sending…' : 'Email me a code'}</button>
+        </form>
+      </Door>
+    )
+  }
+
+  return (
+    <Door ticket={<SeatTicket top="Your seat" main="We kept it for you" />} back={again}>
+      <h1>Check your email</h1>
+      <p>If {email.trim()} has an account, a code is on its way. It works for one hour. Look in spam too.</p>
+      <form onSubmit={save.submit}>
+        <input className="sr" type="email" value={email} autoComplete="username" readOnly tabIndex={-1} aria-hidden="true" />
+        <div className="labelled">
+          <label htmlFor="code">Code from the email</label>
+          <div className="field"><input id="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} required pattern="[0-9]{8}" title="8 numbers" inputMode="numeric" autoComplete="one-time-code" /></div>
+        </div>
+        <Password isNew label="New password" value={password} onChange={setPassword} />
+        {save.problem && <p className="problem" role="alert">{save.problem}</p>}
+        <button className="btn main wide" aria-disabled={save.busy}>{save.busy ? 'Saving…' : 'Save and log in'}</button>
+      </form>
+      <p className="other">No code? <button className="quiet inline" onClick={again}>Send a new one</button></p>
     </Door>
   )
 }

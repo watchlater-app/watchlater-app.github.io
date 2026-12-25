@@ -9,6 +9,7 @@ export function explain(error: { code?: string; status?: number }): string {
     case 'email_address_invalid':
     case 'validation_failed': return "That email address doesn't look right."
     case 'email_not_confirmed': return 'Open the link in the email we sent you first, then log in.'
+    case 'otp_expired': return 'That code is wrong or too old. Check it, or ask for a new one.'
     case 'over_request_rate_limit': return 'Too many tries. Wait a minute, then try again.'
     case 'signup_disabled':
     case 'email_address_not_authorized':

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { User } from '@supabase/supabase-js'
 import { explain } from './authErrors'
 import { faces, type FaceName } from './Face'
-import { supabase } from './supabase'
+import { resetClient, supabase } from './supabase'
 
 export const seatColors = { amber: '#d9ad65', coral: '#e58f7b', blue: '#7ca6c7', sage: '#9cc29a', lavender: '#b9a5dc' }
 export type SeatColor = keyof typeof seatColors
@@ -14,6 +14,31 @@ const GUEST = 'watchlater-guest'
 function typed(user: User): Profile {
   const { name, color, face } = user.user_metadata
   return { name: String(name || 'Friend'), color: color in seatColors ? color : 'amber', face: faces.includes(face) ? face : 'beanie' }
+}
+
+/** Emails a code for a new password. It never says whether the email has an account. */
+export async function sendCode(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email)
+  if (!error) return
+  if (error.code === 'over_email_send_rate_limit') return 'Too many codes were sent. Wait a few minutes, then try again.'
+  return error.code === 'email_address_not_authorized' ? "We can't send emails right now. Try again later." : explain(error)
+}
+
+/** Swaps the emailed code for a new password. A code works once, so it is not asked for again if only the password was refused. */
+export function newReset() {
+  const temporary = resetClient()
+  let proven = false
+  return async (email: string, code: string, password: string) => {
+    if (!proven) {
+      const { error } = await temporary.auth.verifyOtp({ email, token: code, type: 'recovery' })
+      if (error) return explain(error)
+      proven = true
+    }
+    const { error } = await temporary.auth.updateUser({ password })
+    if (error) return explain(error)
+    // Whoever else was logged in with the old password is out now.
+    await temporary.auth.signOut({ scope: 'global' })
+  }
 }
 
 function useAuthValue() {

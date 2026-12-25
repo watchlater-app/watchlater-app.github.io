@@ -5,7 +5,7 @@ import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import '@fontsource-variable/source-sans-3/wght.css'
 import './styles.css'
 import { AuthProvider, useAuth } from './auth'
-import { Join, Login, Welcome } from './Door'
+import { Forgot, Join, Login, Welcome } from './Door'
 import { GroupsProvider, recent, useGroups } from './groups'
 import { afterDoor, Invite, NewGroup, PastNight, RealGroup } from './GroupPages'
 import { NightPage } from './NightPage'
@@ -26,12 +26,13 @@ function App() {
     window.scrollTo(0, 0)
   }, [pathname])
   if (!ready) return null
-  if (!me && (!guest || /^\/(join|login|invite)/.test(pathname))) {
+  if (!me && (!guest || /^\/(join|login|forgot|invite)/.test(pathname))) {
     return (
       <main>
         <Routes>
           <Route path="/join" element={<Join />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot" element={<Forgot />} />
           <Route path="/invite/:code" element={<Invite />} />
           <Route path="*" element={<Welcome />} />
         </Routes>
@@ -52,7 +53,7 @@ function App() {
           <Route path="/me" element={<Me />} />
           <Route path="/title/:id" element={<TitlePage />} />
           {/* Logging in lands here first, so an invite someone opened is not forgotten. */}
-          {['/join', '/login'].map((path) => <Route key={path} path={path} element={<Navigate to={afterDoor()} replace />} />)}
+          {['/join', '/login', '/forgot'].map((path) => <Route key={path} path={path} element={<Navigate to={afterDoor()} replace />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

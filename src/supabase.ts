@@ -7,3 +7,6 @@ const key = import.meta.env.VITE_SUPABASE_KEY ?? 'sb_publishable_AQjB-mSw22jmMia
 
 // The page address after # belongs to the app's own pages, so Supabase must not read it.
 export const supabase = createClient(url, key, { auth: { detectSessionInUrl: false } })
+
+/** A second, forgetful connection for resetting a password, so nobody is logged in before the new password is saved. */
+export const resetClient = () => createClient(url, key, { auth: { detectSessionInUrl: false, persistSession: false, autoRefreshToken: false, storageKey: 'watchlater-reset' } })

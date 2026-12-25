@@ -13,3 +13,7 @@ test('no connection is not reported as a wrong password', () => {
 test('an unknown server error does not blame the person', () => {
   expect(explain({ code: 'unexpected_failure', status: 500 })).toContain('our side')
 })
+
+test('a wrong or old reset code says what to do', () => {
+  expect(explain({ code: 'otp_expired', status: 403 })).toContain('ask for a new one')
+})
