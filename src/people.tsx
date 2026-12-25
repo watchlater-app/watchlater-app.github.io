@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { alertFriend } from './alerts'
 import { useAuth, type Profile } from './auth'
 import { remember, type Title } from './data'
 import { readLast, saveLast } from './last'
@@ -6,7 +7,7 @@ import { useStore } from './store'
 import { supabase } from './supabase'
 import { meet } from './ui'
 
-export interface Person extends Profile { id: string }
+export interface Person extends Profile { id: string; stats_open?: boolean }
 /** A movie one friend suggested to another. The sender never sees a "no": to them it stays new. */
 export interface Tip { title: Title; note: string; answer: 'new' | 'added' | 'seen' | 'watched'; who: Person }
 export interface Circle { code: string; friends: Person[]; requests: Person[]; received: Tip[]; sent: Tip[] }
@@ -26,7 +27,7 @@ async function call<T = void>(name: string, args: Record<string, unknown> = {}):
 
 async function fetchCircle(id: string): Promise<Circle> {
   const [people, links, tips] = await Promise.all([
-    supabase.from('profiles').select('id, name, color, face, code').order('name'),
+    supabase.from('profiles').select('id, name, color, face, code, stats_open').order('name'),
     supabase.from('friendships').select('from_id, to_id, accepted'),
     call<{ received: Row[]; sent: Row[] }>('my_tips'),
   ])
@@ -102,7 +103,7 @@ function usePeopleValue() {
     waiting: circle?.received.filter((x) => x.answer === 'new') ?? [],
     failed,
     reload,
-    suggest: async (friend: string, t: Title, why: string) => { await call('send_tip', { friend, t, why }); await reload() },
+    suggest: async (friend: string, t: Title, why: string) => { await call('send_tip', { friend, t, why }); alertFriend(friend, t.id); await reload() },
     takeBack: async (friend: string, wanted: string) => { await call('take_back_tip', { friend, wanted }); await reload() },
     answer: async (wanted: string, reply: 'added' | 'seen' | 'no') => { await call('answer_tip', { wanted, reply }); await Promise.all([reload(), reply !== 'no' && reloadList()]) },
   }), [circle, failed, reload, reloadList])

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
+import { turnOffAlerts } from './alerts'
 import { explain } from './authErrors'
 import { faces, type FaceName } from './Face'
 import { forgetLast } from './last'
@@ -52,8 +53,8 @@ function useAuthValue() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  // However someone was logged out, their list and groups leave this device too.
-  useEffect(() => { if (user === null) forgetLast() }, [user])
+  // However someone was logged out, their list, friends and alerts leave this device too.
+  useEffect(() => { if (user === null) { forgetLast(); turnOffAlerts().catch(() => {}) } }, [user])
 
   // Says goodbye once, after someone deleted their account.
   const [gone, setGone] = useState(false)
