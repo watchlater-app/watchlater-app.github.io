@@ -678,3 +678,6 @@ main > h1 { padding-right: 3.5rem; font-size: min(calc(2rem * var(--type)), max(
 .request > div > span { flex: 1 1 11rem; min-width: 0; }
 .request .actions { margin: 0; }
 .panel + .panel { margin-top: 0.875rem; }
+.row-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0 0.75rem; }
+.row-head h2 { margin: 0; }
+.row-head + .panel, .row-head + .problem { margin-top: 0; }

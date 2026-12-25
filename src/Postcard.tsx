@@ -44,7 +44,7 @@ export function Postcard({ title: t, tips, onDone }: ReturnType<typeof cards>[nu
   )
 }
 
-export interface Answered { said: string; t?: Title; /** What the list had before the answer. */ before?: Item }
+export interface Answered { said: string; t?: Title; /** What the list had before the answer. */ before?: Item; /** How to undo something that isn't an answer. */ back?: () => Promise<void> }
 
 /** Says what just happened, and lets them take back a wrong press. It goes away by itself. */
 export function Undo({ answered, onDone }: { answered?: Answered; onDone: (x?: Answered) => void }) {
@@ -60,13 +60,13 @@ export function Undo({ answered, onDone }: { answered?: Answered; onDone: (x?: A
     return () => clearTimeout(timer)
   }, [answered])
   if (!answered) return null
-  const { said, t, before } = answered
+  const { said, t, before, back } = answered
   const undo = async (t: Title) => {
     if (!await run(() => undoAnswer(t.id))) return
     if (items[t.id]?.status !== before?.status) setStatus(t, before?.status ?? null)
     onDone({ said: `${t.title} is back.` })
   }
-  return <p ref={box} tabIndex={-1} className="toast undo glass" role="status"><span>{problem || said}</span>{t && !problem && <button className="btn" disabled={busy} onClick={() => undo(t)}>Undo</button>}</p>
+  return <p ref={box} tabIndex={-1} className="toast undo glass" role="status"><span>{problem || said}</span>{(t || back) && !problem && <button className="btn" disabled={busy} onClick={async () => { if (t) undo(t); else if (back && await run(back)) onDone(undefined) }}>Undo</button>}</p>
 }
 
 /** On a movie's page: who suggested it and why. It stays there after it is on the list. */

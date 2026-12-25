@@ -10,14 +10,11 @@ import { meet } from './ui'
 export interface Person extends Profile { id: string; stats_open?: boolean }
 /** A movie one friend suggested to another. The sender never sees a "no": to them it stays new. */
 export interface Tip { title: Title; note: string; answer: 'new' | 'added' | 'seen' | 'watched'; who: Person }
-export interface Circle { code: string; friends: Person[]; requests: Person[]; /** People who haven't answered your request. */ asked?: Person[]; /** Who said yes to you in the last month. */ joined?: string[]; received: Tip[]; sent: Tip[] }
-/** Something a friend did that needs no answer. */
-export interface News { key: string; who: Person; title?: Title; what: 'friend' | 'added' | 'seen' | 'watched' }
-export function newsOf({ friends, joined = [], sent }: Pick<Circle, 'friends' | 'joined' | 'sent'>): News[] {
-  return [
-    ...friends.filter((p) => joined.includes(p.id)).map((who) => ({ key: `friend ${who.id}`, who, what: 'friend' as const })),
-    ...sent.flatMap(({ answer, who, title }) => (answer === 'new' ? [] : [{ key: `${answer} ${title.id} ${who.id}`, who, title, what: answer }])),
-  ]
+export interface Circle { code: string; friends: Person[]; requests: Person[]; /** People who haven't answered your request. */ asked?: Person[]; received: Tip[]; sent: Tip[]; /** Keys of news they cleared, on any device. */ cleared?: string[] }
+/** What became of your suggestions. Friend requests are not news: they live in Friends. */
+export interface News { key: string; who: Person; title: Title; what: 'added' | 'seen' | 'watched' }
+export function newsOf({ sent }: Pick<Circle, 'sent'>): News[] {
+  return sent.flatMap(({ answer, who, title }) => (answer === 'new' ? [] : [{ key: `${answer} ${title.id} ${who.id}`, who, title, what: answer }]))
 }
 type Row = Omit<Tip, 'who'> & { from?: Person; to?: Person }
 
@@ -35,11 +32,12 @@ async function call<T = void>(name: string, args: Record<string, unknown> = {}):
 }
 
 async function fetchCircle(id: string): Promise<Circle> {
-  const [people, links, tips, asked] = await Promise.all([
+  const [people, links, tips, asked, cleared] = await Promise.all([
     supabase.from('profiles').select('id, name, color, face, code, stats_open').order('name'),
-    supabase.from('friendships').select('from_id, to_id, accepted, created_at'),
+    supabase.from('friendships').select('from_id, to_id, accepted'),
     call<{ received: Row[]; sent: Row[] }>('my_tips'),
     call<Person[]>('my_requests'),
+    call<string[]>('my_cleared'),
   ])
   if (people.error || links.error) throw new Error()
   const accepted = new Set(links.data.filter((l) => l.accepted).map((l) => (l.from_id === id ? l.to_id : l.from_id)))
@@ -50,9 +48,9 @@ async function fetchCircle(id: string): Promise<Circle> {
     friends: people.data.filter((p) => accepted.has(p.id)),
     requests: people.data.filter((p) => asking.has(p.id)),
     asked,
-    joined: links.data.filter((l) => l.accepted && l.from_id === id && Date.now() - Date.parse(l.created_at) < 30 * 86_400_000).map((l) => l.to_id),
     received: tips.received.map(tip),
     sent: tips.sent.map(tip),
+    cleared,
   }
 }
 
@@ -125,7 +123,8 @@ function usePeopleValue() {
 
   // What came in, and what they have already looked at on this device.
   const waiting = useMemo(() => circle?.received.filter((x) => x.answer === 'new') ?? [], [circle])
-  const news = useMemo(() => (circle ? newsOf(circle) : []), [circle])
+  const allNews = useMemo(() => (circle ? newsOf(circle) : []), [circle])
+  const news = useMemo(() => allNews.filter((x) => !circle?.cleared?.includes(x.key)), [allNews, circle])
   const keys = useMemo(() => [...waiting.map((x) => `tip ${x.title.id} ${x.who.id}`), ...news.map((x) => x.key)], [waiting, news])
   const [looked, setLooked] = useState<{ owner: string; keys: string[] }>()
   const seen = useMemo(() => (looked && looked.owner === id ? looked.keys : id ? readLast('news', id) : undefined), [id, looked])
@@ -166,6 +165,13 @@ function usePeopleValue() {
     takeBack: async (friend: string, wanted: string) => { await call('take_back_tip', { friend, wanted }); await reload() },
     answer: async (wanted: string, reply: 'added' | 'seen' | 'no') => { await call('answer_tip', { wanted, reply }); await Promise.all([reload(), reply !== 'no' && reloadList()]) },
     undoAnswer: async (wanted: string) => { await call('undo_answer', { wanted }); await reload() },
+    /** Hides these from the news, or shows them again. News that no longer exists is not kept. */
+    clearNews: async (keys: string[], back = false) => {
+      const cleared = new Set(circle?.cleared)
+      for (const k of keys) back ? cleared.delete(k) : cleared.add(k)
+      await call('keep_cleared', { wanted: allNews.map((x) => x.key).filter((k) => cleared.has(k)) })
+      await reload()
+    },
     accept: async (p: Person) => {
       const { error } = await supabase.from('friendships').update({ accepted: true }).eq('from_id', p.id).eq('to_id', id!)
       if (error) throw new Error("That didn't go through. Try again.")
@@ -177,7 +183,7 @@ function usePeopleValue() {
       if (error) throw new Error("That didn't go through. Try again.")
       await reload()
     },
-  }), [id, circle, waiting, news, unseen, markSeen, failed, reload, reloadList])
+  }), [id, circle, waiting, news, allNews, unseen, markSeen, failed, reload, reloadList])
 }
 
 const People = createContext<ReturnType<typeof usePeopleValue> | null>(null)

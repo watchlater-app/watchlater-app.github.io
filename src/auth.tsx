@@ -2,9 +2,10 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { User } from '@supabase/supabase-js'
 import { turnOffAlerts } from './alerts'
 import { explain } from './authErrors'
+import { awayTooLong, markOpened } from './away'
 import { faces, type FaceName } from './Face'
 import { forgetLast, hasLast } from './last'
-import { loginKept, resetClient, supabase } from './supabase'
+import { loginKept, resetClient, supabase, wasAway } from './supabase'
 
 export const seatColors = { amber: '#d9ad65', coral: '#e58f7b', blue: '#7ca6c7', sage: '#9cc29a', lavender: '#b9a5dc' }
 export type SeatColor = keyof typeof seatColors
@@ -50,7 +51,8 @@ function useAuthValue() {
   /** Someone is logged in, but we can't reach the server to be sure. */
   const [cut, setCut] = useState(false)
   /** They were logged out without asking for it. */
-  const [ended, setEnded] = useState(false)
+  const [ended, setEnded] = useState(wasAway)
+  const [away, setAway] = useState(wasAway)
   const was = useRef(false)
   const leaving = useRef(false)
 
@@ -60,6 +62,7 @@ function useAuthValue() {
         setUser(session.user)
         setCut(false)
         setEnded(false)
+        setAway(false)
         // They have an account, so a logout must never look like an empty list.
         localStorage.removeItem(GUEST)
         setGuest(false)
@@ -81,6 +84,17 @@ function useAuthValue() {
     // Renewing a login on bad internet is tried for up to half a minute. Say so sooner; it goes on by itself if it works.
     const slow = setTimeout(() => { if (loginKept()) setCut(true) }, 6000)
     return () => { clearTimeout(slow); data.subscription.unsubscribe() }
+  }, [])
+
+  // A page can stay open for months. Coming back to it counts as opening the app, and starting again ends a login that is too old.
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== 'visible') return
+      if (awayTooLong()) window.location.reload()
+      else markOpened()
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
   }, [])
 
   const stuck = cut && user === undefined
@@ -115,6 +129,8 @@ function useAuthValue() {
     gone,
     cut: stuck,
     ended,
+    /** The reason was that they hadn't opened the app for a long time. */
+    away,
     /** True once the name and character are the saved ones. */
     known: !!user && saved?.id === user.id,
     lookAround: () => { localStorage.setItem(GUEST, '1'); setGuest(true) },

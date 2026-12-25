@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alerts } from './AlertSwitch'
-import { cards, usePeople } from './people'
+import { cards, useOnce, usePeople } from './people'
 import { Postcard, Undo, type Answered } from './Postcard'
-import { Avatar, Back, Icon, Poster } from './ui'
+import { Back, Icon, Poster } from './ui'
 
 /** At the top of the main pages. The number is what came in since they last looked. */
 export function Bell() {
@@ -12,16 +12,21 @@ export function Bell() {
   return <Link className="bell glass" to="/notifications" aria-label={n ? `Notifications, ${n} new` : 'Notifications'}><Icon name="bell" />{n > 0 && <span className="badge" aria-hidden="true">{n > 99 ? '99+' : n}</span>}</Link>
 }
 
-const did = { friend: '', added: 'added it to their list', seen: 'has seen it', watched: 'watched it' }
+const did = { added: 'added it to their list', seen: 'has seen it', watched: 'watched it' }
 
 /** Everything friends did, in one place: first what needs an answer, then what is only nice to know. */
 export function Notifications() {
-  const { circle, waiting, news, unseen, markSeen, failed, reload } = usePeople()
+  const { circle, waiting, news, unseen, markSeen, clearNews, failed, reload } = usePeople()
+  const { run, busy, problem } = useOnce()
   const [answered, setAnswered] = useState<Answered>()
   // Opening the page counts as looking. The dots stay until they leave.
   const [dots, setDots] = useState<string[]>([])
   useEffect(() => { if (unseen.length) { setDots((old) => [...old, ...unseen]); markSeen() } }, [unseen, markSeen])
   const gifts = cards(waiting)
+  const clear = async () => {
+    const keys = news.map((x) => x.key)
+    if (await run(() => clearNews(keys))) setAnswered({ said: 'News cleared.', back: () => clearNews(keys, true) })
+  }
   const nothing = circle && !gifts.length && !news.length
   return (
     <>
@@ -39,13 +44,14 @@ export function Notifications() {
       )}
       {news.length > 0 && (
         <section>
-          <h2>News</h2>
+          <div className="row-head"><h2>News</h2><button className="btn" disabled={busy} onClick={clear} aria-label="Clear news">Clear</button></div>
+          {problem && <p className="problem" role="alert">{problem}</p>}
           <ul className="panel">
             {news.map((x) => (
               <li key={x.key}>
-                <Link className="row-item" to={x.title ? `/title/${x.title.id}` : `/friends/${x.who.id}`}>
-                  {x.title ? <Poster t={x.title} bare /> : <Avatar id={x.who.id} />}
-                  <span><b className="two-lines">{x.title?.title ?? x.who.name}</b><small>{x.title ? `${x.who.name} ${did[x.what]}` : 'You are friends now'}</small></span>
+                <Link className="row-item" to={`/title/${x.title.id}`}>
+                  <Poster t={x.title} bare />
+                  <span><b className="two-lines">{x.title.title}</b><small>{x.who.name} {did[x.what]}</small></span>
                   {dots.includes(x.key) && <i className="dot"><span className="sr">New</span></i>}
                 </Link>
               </li>

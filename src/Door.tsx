@@ -1,3 +1,4 @@
+import { AWAY_DAYS } from './away'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { newReset, seatColors, sendCode, useAuth, type Profile, type SeatColor } from './auth'
@@ -32,7 +33,7 @@ function SeatTicket({ top, main, who }: { top: string; main: string; who?: Omit<
 }
 
 export function Welcome() {
-  const { lookAround, gone, ended } = useAuth()
+  const { lookAround, gone, ended, away } = useAuth()
   return (
     <Door className="welcome" ticket={
       <div className="seat-ticket four glass" aria-hidden="true">
@@ -41,7 +42,7 @@ export function Welcome() {
       </div>
     }>
       {gone && <p className="farewell" role="status">Your account is deleted.</p>}
-      {ended && <p className="farewell" role="status">You were logged out. Log in again to see your list.</p>}
+      {ended && <p className="farewell" role="status">{away ? `You were logged out because you hadn't opened WatchLater for ${AWAY_DAYS} days. Log in again to see your list.` : 'You were logged out. Log in again to see your list.'}</p>}
       <h1>A friend knows what you'd like</h1>
       <p>Suggest a movie or series, say why, and let them decide. Keep your own list and see where to watch.</p>
       {ended
