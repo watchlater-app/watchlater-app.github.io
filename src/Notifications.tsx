@@ -31,7 +31,7 @@ function Request({ p, onDone }: { p: Person; onDone: (x: Answered) => void }) {
   )
 }
 
-const did = { friend: '', added: 'added it to their list', seen: 'had already seen it', watched: 'watched it' }
+const did = { friend: '', added: 'added it to their list', seen: 'has seen it', watched: 'watched it' }
 
 /** Everything friends did, in one place: first what needs an answer, then what is only nice to know. */
 export function Notifications() {
@@ -66,7 +66,7 @@ export function Notifications() {
               <li key={x.key}>
                 <Link className="row-item" to={x.title ? `/title/${x.title.id}` : `/friends/${x.who.id}`}>
                   {x.title ? <Poster t={x.title} bare /> : <Avatar id={x.who.id} />}
-                  <span><b className="two-lines">{x.title?.title ?? x.who.name}</b><small>{x.title ? `${x.who.name} ${did[x.what]}` : `You and ${x.who.name} are friends now`}</small></span>
+                  <span><b className="two-lines">{x.title?.title ?? x.who.name}</b><small>{x.title ? `${x.who.name} ${did[x.what]}` : 'You are friends now'}</small></span>
                   {dots.includes(x.key) && <i className="dot"><span className="sr">New</span></i>}
                 </Link>
               </li>

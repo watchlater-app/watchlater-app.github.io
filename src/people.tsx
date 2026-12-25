@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { alertFriend, keepAlerts } from './alerts'
 import { useAuth, type Profile } from './auth'
 import { remember, type Title } from './data'
-import { readLast, saveLast } from './last'
+import { isLast, readLast, saveLast } from './last'
 import { useStore } from './store'
 import { supabase } from './supabase'
 import { meet } from './ui'
@@ -131,7 +131,23 @@ function usePeopleValue() {
   const seen = useMemo(() => (looked && looked.owner === id ? looked.keys : id ? readLast('news', id) : undefined), [id, looked])
   const look = useCallback((all: string[]) => { if (id) { saveLast('news', id, all); setLooked({ owner: id, keys: all }) } }, [id])
   // On a new device old news is not new. What waits for an answer is.
-  useEffect(() => { if (fresh && !seen) look(news.map((x) => x.key)) }, [fresh, seen, news, look])
+  useEffect(() => {
+    if (!id || !fresh || seen) return
+    // Another tab may have looked in the meantime.
+    const elsewhere = readLast('news', id)
+    if (elsewhere) setLooked({ owner: id, keys: elsewhere })
+    else look(news.map((x) => x.key))
+  }, [id, fresh, seen, news, look])
+  // Looked at in one tab is looked at in all of them.
+  useEffect(() => {
+    if (!id) return
+    const hear = (e: StorageEvent) => {
+      const keys = isLast('news', e.key) && readLast('news', id)
+      if (keys) setLooked({ owner: id, keys })
+    }
+    window.addEventListener('storage', hear)
+    return () => window.removeEventListener('storage', hear)
+  }, [id])
   const unseen = useMemo(() => (seen ? keys.filter((k) => !seen.includes(k)) : []), [keys, seen])
   const markSeen = useCallback(() => look(keys), [look, keys])
   // The number on the icon of the installed app.

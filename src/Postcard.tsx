@@ -32,7 +32,7 @@ export function Postcard({ title: t, tips, onDone }: ReturnType<typeof cards>[nu
         <h2><Link to={`/title/${t.id}`}>{t.title}</Link></h2>
         <p className="meta">{facts(t)}</p>
         <Notes tips={tips} />
-        {mine && <p className="already">{mine.status === 'watched' ? 'You already watched this.' : 'Already on your list.'}</p>}
+        {mine && <p className="already">{mine.status === 'watched' ? 'You already watched this' : 'Already on your list'}</p>}
         <div className="actions">
           {mine?.status !== 'watched' && <button className="btn main" disabled={busy} onClick={() => reply('added', `${t.title} is on your list.`)}>{mine ? 'Keep it' : 'Add to my list'}</button>}
           <button className={mine?.status === 'watched' ? 'btn main' : 'btn'} disabled={busy} onClick={() => reply('seen', `${t.title} is marked as watched.`)}>Seen it</button>

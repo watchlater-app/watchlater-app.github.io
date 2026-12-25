@@ -35,6 +35,9 @@ export function saveLast<K extends keyof Last>(what: K, owner: string, data: Las
   }
 }
 
+/** True if another tab just changed this. */
+export const isLast = (what: keyof Last, changed: string | null) => changed === key(what)
+
 /** Someone used the app here before. */
 export const hasLast = () => localStorage.getItem(key('circle')) !== null
 
