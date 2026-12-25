@@ -21,16 +21,25 @@ export function someNames(all: string[]) {
 }
 
 const DAY = 86_400_000
+/** Out for less than three months, so a cinema may still show it. */
+export function isNew(released: string | null | undefined, isMovie: boolean, now = Date.now()) {
+  const age = released ? now - Date.parse(`${released}T00:00`) : NaN
+  return isMovie && age >= 0 && age < 90 * DAY
+}
+
+/** A web search, so nobody has to tell us where they are. */
+export const cinemaTimes = (title: string) => `https://www.google.com/search?q=${encodeURIComponent(`${title} cinema times`)}`
+
 /** What to say when no service has it. Only what we really know. */
 export function notStreaming(released: string | null | undefined, isMovie: boolean, now = Date.now()) {
   const day = released ? Date.parse(`${released}T00:00`) : NaN
   if (day > now) return `Comes out ${new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`
-  if (isMovie && now - day < 90 * DAY) return 'New, so try the cinema. No streaming service has it yet.'
+  if (isNew(released, isMovie, now)) return 'New, so try the cinema. No streaming service has it yet.'
   return 'No streaming service has this right now.'
 }
 
 /** The first thing on a movie's page: how to watch it, and its trailer. */
-export function WatchFirst({ id, released, ready, trailer }: { id: string; released?: string | null; ready: boolean; trailer?: string | null }) {
+export function WatchFirst({ id, title, released, ready, trailer }: { id: string; title: string; released?: string | null; ready: boolean; trailer?: string | null }) {
   const { services: mine } = useStore()
   const [found, setFound] = useState<{ id: string; s?: Services }>()
   useEffect(() => {
@@ -43,15 +52,17 @@ export function WatchFirst({ id, released, ready, trailer }: { id: string; relea
   const watch = now?.s ? sort([...now.s.free, ...now.s.stream]) : []
   const pay = now?.s ? sort([...now.s.rent, ...now.s.buy]) : []
   const some = watch.length ? watch : pay
+  const nowhere = !!now?.s && !some.length && ready
   const go = () => document.getElementById('where')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' })
   return (
     <div className="watch-first">
+      {nowhere && <><h2>Where to watch</h2><p className="status">{notStreaming(released, id.startsWith('movie-'))}</p></>}
       <div className="actions">
         {!now ? <button className="btn main" disabled>Checking where to watch…</button>
           : some.length > 0 && <button className="btn main watch" onClick={go}><Icon name="play" /><span>{watch.length ? 'Where to watch' : 'Rent or buy'}<small>{someNames(some.map((x) => x.name))}</small></span></button>}
+        {nowhere && isNew(released, id.startsWith('movie-')) && <a className="btn main" href={cinemaTimes(title)} target="_blank" rel="noreferrer" aria-label="Find cinema times on Google">Find cinema times</a>}
         {trailer && <a className="btn" href={`https://www.youtube.com/watch?v=${trailer}`} target="_blank" rel="noreferrer" aria-label="Trailer on YouTube">Trailer</a>}
       </div>
-      {now?.s && !some.length && ready && <p className="status">{notStreaming(released, id.startsWith('movie-'))}</p>}
     </div>
   )
 }

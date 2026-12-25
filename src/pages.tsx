@@ -209,7 +209,7 @@ export function TitlePage() {
             {more?.score && <p className="meta">{more.score} of 10 on TMDB</p>}
           </div>
         </div>
-        {id && isReal(t.id) && <WatchFirst id={t.id} released={more?.released} ready={!waiting} trailer={more?.trailer} />}
+        {id && isReal(t.id) && <WatchFirst id={t.id} title={t.title} released={more?.released} ready={!waiting} trailer={more?.trailer} />}
         <div className="actions">
           {status !== 'watched' && (
             <button className="btn" disabled={s.loading} onClick={() => s.setStatus(t, status ? null : 'pending')}>
