@@ -60,7 +60,7 @@ export function WatchFirst({ id, title, released, ready, trailer }: { id: string
       <div className="actions">
         {!now ? <button className="btn main" disabled>Checking where to watch…</button>
           : some.length > 0 && <button className="btn main watch" onClick={go}><Icon name="play" /><span>{watch.length ? 'Where to watch' : 'Rent or buy'}<small>{someNames(some.map((x) => x.name))}</small></span></button>}
-        {nowhere && isNew(released, id.startsWith('movie-')) && <a className="btn main" href={cinemaTimes(title)} target="_blank" rel="noreferrer" aria-label="Find cinema times on Google">Find cinema times</a>}
+        {nowhere && isNew(released, id.startsWith('movie-')) && <a className="btn main" href={cinemaTimes(title)} target="_blank" rel="noreferrer" aria-label="Find a cinema on Google">Find a cinema</a>}
         {trailer && <a className="btn" href={`https://www.youtube.com/watch?v=${trailer}`} target="_blank" rel="noreferrer" aria-label="Trailer on YouTube">Trailer</a>}
       </div>
     </div>
