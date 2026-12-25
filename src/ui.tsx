@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { friends, ME, type Art, type Title } from './data'
+import { friends, image, ME, type Art, type Title } from './data'
 
 const paths: Record<string, string> = {
   home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
@@ -39,21 +39,48 @@ function Shapes({ art, c }: { art: Art; c: [string, string, string] }) {
   }
 }
 
-/** A drawn stand-in for the real poster, until TMDB is connected. */
-export function Poster({ t, bare = false }: { t: Title; bare?: boolean }) {
+const hide = (e: SyntheticEvent<HTMLImageElement>) => { e.currentTarget.hidden = true }
+
+/** The real poster, over a drawn one that shows while it loads or if it can't. */
+export function Poster({ t, bare = false, children }: { t: Title; bare?: boolean; children?: ReactNode }) {
   return (
-    <div className="poster" style={{ background: t.colors[0], color: t.ink }}>
+    <span className="poster" style={{ background: t.colors[0], color: t.ink }}>
       <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Shapes art={t.art} c={t.colors} /></svg>
-      {!bare && <span className="poster-name" style={{ background: `linear-gradient(transparent, ${t.colors[0]} 42%)` }}>{t.title}</span>}
+      {!bare && <span className="poster-name">{t.title}</span>}
+      <img src={image(t.poster, 'w342')} srcSet={`${image(t.poster, 'w342')} 342w, ${image(t.poster, 'w500')} 500w`} sizes="(min-width: 44rem) 11rem, 32vw" alt="" loading="lazy" onError={hide} />
+      {children}
+    </span>
+  )
+}
+
+/** A wide still from the movie. It fades in again whenever the title changes. */
+export function Scene({ t, className = '' }: { t: Title; className?: string }) {
+  return (
+    <div className={`scene ${className}`} aria-hidden="true">
+      <img key={t.id} src={image(t.scene, 'w780')} srcSet={`${image(t.scene, 'w780')} 780w, ${image(t.scene, 'w1280')} 1280w`} sizes="100vw" alt="" onError={hide} />
     </div>
   )
+}
+
+/** Soft light behind the page, taken from the movie in focus. */
+export function Glow({ t }: { t: Title | undefined }) {
+  return <div className="glow" aria-hidden="true">{t && <img key={t.id} src={image(t.poster, 'w342')} alt="" onError={hide} />}</div>
 }
 
 export function PosterLink({ t, note }: { t: Title; note?: ReactNode }) {
   return (
     <Link className="poster-link" to={`/title/${t.id}`}>
       <Poster t={t} />
-      <span className="poster-note">{note ?? `${t.year}, ${t.kind.toLowerCase()}`}</span>
+      {note && <span className="poster-note">{note}</span>}
+    </Link>
+  )
+}
+
+export function SceneLink({ t, by }: { t: Title; by: string }) {
+  return (
+    <Link className="scene-link" to={`/title/${t.id}`}>
+      <Scene t={t} />
+      <span><strong>{t.title}</strong><small><Avatar id={by} /> {person(by).name} added this</small></span>
     </Link>
   )
 }
@@ -65,6 +92,10 @@ export function person(id: string) {
 export function Avatar({ id }: { id: string }) {
   const p = person(id)
   return <span className="avatar" style={{ background: p.color }} title={p.name} aria-label={p.name} role="img">{p.name[0]}</span>
+}
+
+export function People({ ids }: { ids: string[] }) {
+  return <span className="people-stack">{ids.map((id) => <Avatar key={id} id={id} />)}</span>
 }
 
 export function Stars({ value, onRate, label }: { value: number; onRate: (n: number) => void; label: string }) {
