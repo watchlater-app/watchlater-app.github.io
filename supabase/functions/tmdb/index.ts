@@ -1,5 +1,6 @@
 // Asks TMDB for movies and series, so the TMDB token never reaches the browser. Only for people who are logged in.
 //   ?find=arrival   search      ?popular   this week's favourites      ?id=movie-329865   one title in full
+//   ?watch=movie-329865&country=JP   where to stream it (TMDB gets this from JustWatch)
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -43,15 +44,29 @@ async function tmdb(path: string, params: Record<string, string> = {}) {
   return res.json()
 }
 
-/** Asks Supabase who this is. An API key alone, or an expired login, is not a person. */
-async function loggedIn(req: Request) {
+/** Asks the database if this person may ask now. An API key alone, or an expired login, is not a person. */
+async function allowed(req: Request, isSearch: boolean): Promise<'yes' | 'too many' | 'no'> {
   const authorization = req.headers.get('authorization')
-  if (!authorization) return false
-  const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/user`, {
-    headers: { authorization, apikey: req.headers.get('apikey') ?? '' },
+  if (!authorization) return 'no'
+  const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/use_tmdb`, {
+    method: 'POST',
+    headers: { authorization, apikey: req.headers.get('apikey') ?? '', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ is_search: isSearch }),
   })
-  if (!res.ok) return false
-  return !!(await res.json()).id
+  if (res.status >= 500) throw new Error(`The database answered ${res.status}`)
+  if (!res.ok) return 'no'
+  return (await res.json()) === true ? 'yes' : 'too many'
+}
+
+interface Provider { provider_id: number; provider_name: string; logo_path: string | null }
+
+/** Where a title can be watched in one country, each service once, the cheapest way first. */
+// deno-lint-ignore no-explicit-any
+function services(raw: any) {
+  const seen = new Set<number>()
+  const pick = (list: Provider[] = []) => list.filter((p) => !seen.has(p.provider_id) && seen.add(p.provider_id)).slice(0, 8).map((p) => ({ name: p.provider_name, logo: p.logo_path }))
+  if (!raw) return null
+  return { link: raw.link ?? null, free: pick([...(raw.free ?? []), ...(raw.ads ?? [])]), stream: pick(raw.flatrate), rent: pick(raw.rent), buy: pick(raw.buy) }
 }
 
 // deno-lint-ignore no-explicit-any
@@ -61,8 +76,17 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers })
   if (req.method !== 'GET') return reply(405, { error: 'Only GET' })
   try {
-    if (!(await loggedIn(req))) return reply(401, { error: 'Log in first' })
     const ask = new URL(req.url).searchParams
+    const may = await allowed(req, ask.has('find'))
+    if (may === 'no') return reply(401, { error: 'Log in first' })
+    if (may === 'too many') return reply(429, { error: 'Too many searches' })
+
+    const watch = ask.get('watch')?.match(/^(movie|tv)-(\d{1,9})$/)
+    const country = ask.get('country') ?? ''
+    if (watch && /^[A-Z]{2}$/.test(country)) {
+      const found = await tmdb(`${watch[1]}/${watch[2]}/watch/providers`)
+      return reply(200, { services: services(found?.results?.[country]) })
+    }
 
     const id = ask.get('id')?.match(/^(movie|tv)-(\d{1,9})$/)
     if (id) {

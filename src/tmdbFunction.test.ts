@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 let handle: (req: Request) => Promise<Response>
 let asked: { url: URL; auth: string | null }[]
 let person: object | null
+let mayAsk: boolean
 
 const raw = { id: 329865, media_type: 'movie', title: 'Arrival', release_date: '2016-11-10', genre_ids: [18, 878], overview: 'Ships.', poster_path: '/p.jpg', backdrop_path: '/s.jpg' }
 const show = { id: 95396, media_type: 'tv', name: 'Severance', first_air_date: '', genre_ids: [10765, 878], overview: null, poster_path: null, backdrop_path: null }
@@ -17,7 +18,8 @@ beforeAll(async () => {
     const url = new URL(input)
     asked.push({ url, auth: new Headers(init.headers).get('authorization') })
     const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status })
-    if (url.host === 'db.test') return person ? json(person) : json({}, 401)
+    if (url.host === 'db.test') return person ? json(mayAsk) : json({}, 401)
+    if (url.pathname.endsWith('/watch/providers')) return json({ results: { JP: { link: 'https://tmdb.test/w', flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' }], ads: [{ provider_id: 9, provider_name: 'Tubi', logo_path: null }], rent: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' }] } } })
     if (url.pathname.endsWith('/movie/404')) return json({}, 404)
     if (url.pathname.endsWith('/movie/500')) return json({}, 500)
     if (url.pathname.endsWith('/movie/329865')) return json({ ...raw, genre_ids: undefined, genres: [{ id: 18 }], runtime: 116 })
@@ -26,7 +28,7 @@ beforeAll(async () => {
   const file = '../supabase/functions/tmdb/index.ts'
   await import(/* @vite-ignore */ file)
 })
-beforeEach(() => { asked = []; person = { id: 'u1' } })
+beforeEach(() => { asked = []; person = { id: 'u1' }; mayAsk = true })
 
 const get = (q: string, auth = 'Bearer user') => handle(new Request(`https://f.test/tmdb?${q}`, { headers: auth ? { authorization: auth } : {} }))
 const toTmdb = () => asked.filter((a) => a.url.host === 'api.themoviedb.org')
@@ -36,6 +38,19 @@ test('nobody reaches TMDB without logging in', async () => {
   person = null
   expect((await get('find=x')).status).toBe(401)
   expect(toTmdb()).toHaveLength(0)
+})
+
+test('someone who asks too often is told to wait, and TMDB is left alone', async () => {
+  mayAsk = false
+  expect((await get('find=x')).status).toBe(429)
+  expect(toTmdb()).toHaveLength(0)
+})
+
+test('where to watch lists each service once, and is empty for a country without any', async () => {
+  const at = async (q: string) => (await (await get(q)).json()).services
+  expect(await at('watch=movie-1&country=JP')).toEqual({ link: 'https://tmdb.test/w', free: [{ name: 'Tubi', logo: null }], stream: [{ name: 'Netflix', logo: '/n.jpg' }], rent: [], buy: [] })
+  expect(await at('watch=movie-1&country=KE')).toBeNull()
+  expect((await get('watch=movie-1&country=xx')).status).toBe(400)
 })
 
 test('search returns movies and series, never people, and never the token', async () => {
