@@ -93,10 +93,10 @@ export const became = { new: 'No answer yet', added: 'On their list', seen: 'Had
 
 /** On a movie's page: send it to one friend, with a note on why. */
 export function Suggest({ t, onSent }: { t: Title; onSent: (said: string) => void }) {
-  const { circle, suggest } = usePeople()
+  const { circle, suggest, choosingFor, choose } = usePeople()
   const { run, busy, problem } = useOnce()
   const friends = circle?.friends ?? []
-  const [to, setTo] = useState(friends.length === 1 ? friends[0]!.id : '')
+  const [to, setTo] = useState(choosingFor?.id ?? (friends.length === 1 ? friends[0]!.id : ''))
   const had = (id: string) => circle?.sent.find((x) => x.who.id === id && x.title.id === t.id)
   const [note, setNote] = useState(had(to)?.note ?? '')
   const friend = friends.find((p) => p.id === to)
@@ -107,7 +107,9 @@ export function Suggest({ t, onSent }: { t: Title; onSent: (said: string) => voi
 
   async function send(e: FormEvent) {
     e.preventDefault()
-    if (friend && await run(() => suggest(friend.id, t, note))) onSent(before ? `Your note to ${friend.name} is changed.` : `Sent to ${friend.name}. It's on their Home now.`)
+    if (!friend || !await run(() => suggest(friend.id, t, note))) return
+    choose(undefined)
+    onSent(before ? `Your note to ${friend.name} is changed.` : `Sent to ${friend.name}. It's on their Home now.`)
   }
 
   return (

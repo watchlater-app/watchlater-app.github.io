@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { readId } from './ids'
+import { invitation, readId } from './ids'
 import { textSize } from './store'
 
 test('a full friend ID is read however it is typed', () => {
@@ -7,9 +7,16 @@ test('a full friend ID is read however it is typed', () => {
   for (const part of ['', 'ABCD-234', 'ABCD-23456', 'abcd.2345']) expect(readId(part)).toBeNull()
 })
 
+test('an invitation can be pasted whole', () => {
+  const text = invitation('ABCD2345', 'https://example.com/')
+  expect(text).toContain('ABCD-2345')
+  expect(readId(text)).toEqual({ kind: 'friend', code: 'ABCD2345' })
+  expect(readId(text.replace('\n', ' '))).toEqual({ kind: 'friend', code: 'ABCD2345' })
+})
+
 test('a group invite works as a link or only its code', () => {
   const code = '0123456789abcdef0123456789abcdef'
-  expect(readId(`https://ramadhanadam.github.io/watchlater-app/#/invite/${code}`)).toEqual({ kind: 'group', code })
+  expect(readId(`https://example.com/#/invite/${code}`)).toEqual({ kind: 'group', code })
   expect(readId(code)).toEqual({ kind: 'group', code })
   expect(readId('https://example.com/invite/short')).toBeNull()
 })

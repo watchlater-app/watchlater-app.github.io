@@ -681,3 +681,11 @@ main > h1 { padding-right: 3.5rem; font-size: min(calc(2rem * var(--type)), max(
 .row-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0 0.75rem; }
 .row-head h2 { margin: 0; }
 .row-head + .panel, .row-head + .problem { margin-top: 0; }
+
+/* Finding something for one friend: always visible, so it never goes to the wrong person. */
+.choosing { display: flex; align-items: center; gap: 0.75rem; margin: 0.5rem 0 1rem; }
+.choosing > span:not(.avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choosing .light { flex: none; }
+.invite { width: 100%; margin-top: 0.625rem; }
+/* On a very narrow screen the words matter more than the small poster. */
+@media (max-width: 19rem) { .panel a.row-item:has(.go) .poster { display: none; } }

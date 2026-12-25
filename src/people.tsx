@@ -72,6 +72,8 @@ function usePeopleValue() {
   const { reload: reloadList } = useStore()
   const [state, setState] = useState<{ owner: string; circle: Circle }>()
   const [failed, setFailed] = useState(false)
+  /** The friend they are finding something for, from that friend's page until it is sent. */
+  const [choosing, choose] = useState<string>()
   const latest = useRef(0)
 
   const reload = useCallback(async () => {
@@ -153,8 +155,12 @@ function usePeopleValue() {
   const open = unseen.length + (circle?.requests.length ?? 0)
   useEffect(() => { (open ? navigator.setAppBadge?.(open) : navigator.clearAppBadge?.())?.catch(() => {}) }, [open])
 
+  const choosingFor = circle?.friends.find((p) => p.id === choosing)
+
   return useMemo(() => ({
     circle,
+    choosingFor,
+    choose,
     waiting,
     news,
     unseen,
@@ -183,7 +189,7 @@ function usePeopleValue() {
       if (error) throw new Error("That didn't go through. Try again.")
       await reload()
     },
-  }), [id, circle, waiting, news, allNews, unseen, markSeen, failed, reload, reloadList])
+  }), [id, circle, choosingFor, waiting, news, allNews, unseen, markSeen, failed, reload, reloadList])
 }
 
 const People = createContext<ReturnType<typeof usePeopleValue> | null>(null)

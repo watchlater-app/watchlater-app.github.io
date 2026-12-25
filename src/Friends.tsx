@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FindById } from './FindById'
+import { invitation, pretty } from './ids'
 import { useOnce, usePeople, type Person } from './people'
 import { Undo, type Answered } from './Postcard'
 import { Avatar, Icon, Poster } from './ui'
-
-const pretty = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`
 
 /** Someone who wants to be your friend. It waits here until you answer. */
 function Request({ p, onDone }: { p: Person; onDone: (x: Answered) => void }) {
@@ -42,9 +41,18 @@ export function Friends() {
     line.current?.focus()
   }
 
-  async function copy() {
+  /** The device's own way to send something, or copied if it has none. */
+  async function invite() {
+    const text = invitation(code, location.origin + location.pathname)
+    if (!navigator.share) return copy(text, 'Invitation copied. Paste it in a message to your friend.')
+    // Closing the share window is not a problem to report.
+    await navigator.share({ text }).catch((e: Error) => { if (e.name !== 'AbortError') copy(text, 'Invitation copied. Paste it in a message to your friend.') })
+  }
+
+  async function copy(text: string, good = '') {
     try {
-      await navigator.clipboard.writeText(pretty(code))
+      await navigator.clipboard.writeText(text)
+      if (good) return setAnswered({ said: good })
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -85,11 +93,12 @@ export function Friends() {
         </ul>
       )}
       <h2>Add a friend</h2>
-      {circle && !friends.length && !requests.length && !asked.length && <p className="empty">No friends yet. Send your ID to someone, or type theirs.</p>}
+      {circle && !friends.length && !requests.length && !asked.length && <p className="empty">No friends yet. Invite someone, or type their ID.</p>}
       {code && (
         <div className="labelled">
           <span className="label">Your own ID</span>
-          <div className="friend-id"><strong>{pretty(code)}</strong><button className="btn" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></div>
+          <div className="friend-id"><strong>{pretty(code)}</strong><button className="btn" onClick={() => copy(pretty(code))}>{copied ? 'Copied' : 'Copy'}</button></div>
+          <button className="btn invite" onClick={invite}><Icon name="send" />Invite a friend</button>
         </div>
       )}
       <FindById onChange={load} />

@@ -9,7 +9,7 @@ import { Corridor, RoomHead, roomOf, rooms, type Room } from './Rooms'
 import { AccountSettings } from './Settings'
 import { Table } from './Table'
 import { listNames } from './nightRules'
-import { AlertOffer } from './AlertSwitch'
+import { AlertOffer, Alerts } from './AlertSwitch'
 import { Install } from './Install'
 import { cards, useOnce, usePeople } from './people'
 import { FromFriends, Postcard, Suggest, Undo, type Answered } from './Postcard'
@@ -115,6 +115,7 @@ const Name = ({ t }: { t: Title }) => <span><b className="two-lines">{t.title}</
 
 export function Search() {
   const { id } = useAuth()
+  const { choosingFor, choose } = usePeople()
   // Kept in the address, so Back returns to the same results.
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
@@ -134,6 +135,7 @@ export function Search() {
     <>
       <Glow t={found[0]} />
       <h1>Search</h1>
+      {choosingFor && <p className="choosing"><Avatar id={choosingFor.id} /><span>Finding something for <b>{choosingFor.name}</b></span><button className="light" onClick={() => choose(undefined)}>Stop</button></p>}
       <label className="field">
         <Icon name="search" />
         <span className="sr">{label}</span>
@@ -187,7 +189,7 @@ export function TitlePage() {
   const { t, more, waiting } = useTitle(titleId)
   const { id } = useAuth()
   const s = useStore()
-  const { waiting: gifts, answer } = usePeople()
+  const { waiting: gifts, answer, choosingFor } = usePeople()
   const { run, busy, problem } = useOnce()
   const [suggesting, setSuggesting] = useState(false)
   const [sent, setSent] = useState('')
@@ -235,7 +237,7 @@ export function TitlePage() {
           <button className={status === 'watched' ? 'btn main' : 'btn'} aria-pressed={status === 'watched'} disabled={s.loading || busy} onClick={() => set(status === 'watched' ? 'pending' : 'watched')}>
             <Icon name={status === 'watched' ? 'check' : 'eye'} />{status === 'watched' ? 'Watched' : 'Seen it'}
           </button>
-          {isReal(t.id) && (id ? <button className="btn all" aria-expanded={suggesting} onClick={() => { setSuggesting(!suggesting); setSent('') }}><Icon name="send" />Suggest to a friend</button> : <Link className="btn all" to="/join"><Icon name="send" />Suggest to a friend</Link>)}
+          {isReal(t.id) && (id ? <button className="btn all" aria-expanded={suggesting} onClick={() => { setSuggesting(!suggesting); setSent('') }}><Icon name="send" />Suggest to {choosingFor?.name ?? 'a friend'}</button> : <Link className="btn all" to="/join"><Icon name="send" />Suggest to a friend</Link>)}
         </div>
         {problem && <p className="problem" role="alert">{problem}</p>}
         <p className="said" role="status">{sent}</p>
@@ -330,6 +332,7 @@ export function Me() {
         ) : <p className="empty">{s.blank ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
       </section>
       {id && me && <section><h2>Your account</h2><AccountSettings key={String(known)} me={me} /></section>}
+      {id && <Alerts />}
       <h2>Look</h2>
       <div className="chips" role="group" aria-label="Colours">
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as device', dark: 'Dark', light: 'Light' }[k]}</button>)}

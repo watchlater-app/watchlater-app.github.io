@@ -8,7 +8,7 @@ import { Avatar, Back, Glow, Icon, PosterLink, Scene, Shelf } from './ui'
 
 /** Everything between you and one friend: what you suggested to each other, and what came of it. */
 export function FriendPage() {
-  const { circle, takeBack, endFriend } = usePeople()
+  const { circle, choose, takeBack, endFriend } = usePeople()
   const { items } = useStore()
   const { run, busy, problem } = useOnce()
   const [answered, setAnswered] = useState<Answered>()
@@ -38,7 +38,7 @@ export function FriendPage() {
           <Avatar id={friend.id} />
           <h1>{friend.name}</h1>
           <div className="actions">
-            <Link className="btn main" to="/search"><Icon name="send" />Suggest something</Link>
+            <Link className="btn main" to="/search" onClick={() => choose(friend.id)}><Icon name="send" />Suggest something</Link>
             {friend.stats_open && <Link className="btn" to={`/stats/${friend.id}`}>Stats</Link>}
           </div>
         </div>

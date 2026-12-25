@@ -170,6 +170,16 @@ function useAuthValue() {
       await supabase.auth.signOut({ scope: 'local' })
       setGone(true)
     },
+    /** For a lost device. The others are out within an hour, when their login has to be renewed. */
+    logOutEverywhere: async () => {
+      const off = await supabase.rpc('alerts_off_everywhere')
+      if (off.error) return "That didn't go through. Check your internet and try again."
+      leaving.current = true
+      const { error } = await supabase.auth.signOut({ scope: 'global' })
+      if (!error) return
+      leaving.current = false
+      return "That didn't go through. Check your internet and try again."
+    },
     logOut: async () => {
       leaving.current = true
       localStorage.removeItem(GUEST)

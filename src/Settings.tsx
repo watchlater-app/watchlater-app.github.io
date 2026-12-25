@@ -6,7 +6,7 @@ import { useStore } from './store'
 
 /** Your name, character, password and the way out. Closed until you need them. */
 export function AccountSettings({ me }: { me: Profile }) {
-  const { saveProfile, changePassword, deleteAccount } = useAuth()
+  const { saveProfile, changePassword, logOutEverywhere, deleteAccount } = useAuth()
   const { setLook } = useStore()
   const go = useNavigate()
   const [last, setLast] = useState('')
@@ -53,6 +53,12 @@ export function AccountSettings({ me }: { me: Profile }) {
         </form>
         {answer('password')}
         <p className="empty">If you ever forget it, we can email you a code to set a new one.</p>
+      </details>
+      <details className="manage">
+        <summary>Log out on all devices</summary>
+        <p>For a lost phone or a computer you forgot. You are logged out here too. Other devices can take up to an hour.</p>
+        <form onSubmit={(e) => send(e, 'everywhere', logOutEverywhere, '')}><button className="btn save" disabled={busy}>Log out everywhere</button></form>
+        {answer('everywhere')}
       </details>
       <details className="manage">
         <summary>Delete account</summary>
