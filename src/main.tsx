@@ -1,8 +1,10 @@
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import '@fontsource-variable/manrope'
 import './styles.css'
+import { AuthProvider, useAuth } from './auth'
+import { Join, Login, Welcome } from './Door'
 import { Group, Home, Me, Search, TitlePage } from './pages'
 import { StoreProvider, useStore } from './store'
 import { Icon } from './ui'
@@ -12,10 +14,23 @@ const nav = [['/', 'home', 'Home'], ['/search', 'search', 'Search'], ['/group', 
 
 function App() {
   const { pathname } = useLocation()
+  const { ready, me, guest } = useAuth()
   const voting = useStore().vote.step !== 'result' && pathname === '/vote'
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
+  if (!ready) return null
+  if (!me && (!guest || pathname === '/join' || pathname === '/login')) {
+    return (
+      <main>
+        <Routes>
+          <Route path="/join" element={<Join />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="*" element={<Welcome />} />
+        </Routes>
+      </main>
+    )
+  }
   return (
     <>
       <main>
@@ -26,7 +41,7 @@ function App() {
           <Route path="/vote" element={<VotePage />} />
           <Route path="/me" element={<Me />} />
           <Route path="/title/:id" element={<TitlePage />} />
-          <Route path="*" element={<Home />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
       {!voting && <nav className="tabs glass" aria-label="Main">
@@ -37,5 +52,5 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><HashRouter><StoreProvider><App /></StoreProvider></HashRouter></StrictMode>,
+  <StrictMode><HashRouter><AuthProvider><StoreProvider><App /></StoreProvider></AuthProvider></HashRouter></StrictMode>,
 )

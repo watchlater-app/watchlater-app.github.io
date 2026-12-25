@@ -1,5 +1,6 @@
 import type { ReactNode, SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { seatColors, useAuth } from './auth'
 import { friends, image, ME, type Art, type Title } from './data'
 
 const paths: Record<string, string> = {
@@ -67,6 +68,13 @@ export function Glow({ t }: { t: Title | undefined }) {
   return <div className="glow" aria-hidden="true">{t && <img key={t.id} src={image(t.poster, 'w342')} alt="" onError={hide} />}</div>
 }
 
+/** A leaning wall of posters that fades into the page. */
+export function Wall({ items }: { items: Title[] }) {
+  // Shift each row so the same poster never sits under itself.
+  const wall = Array.from({ length: 18 }, (_, i) => items[(i + Math.floor(i / 6) * 2) % items.length]!)
+  return <div className="wall" aria-hidden="true"><div>{wall.map((t, i) => <Poster key={i} t={t} bare />)}</div></div>
+}
+
 export function PosterLink({ t, note }: { t: Title; note?: ReactNode }) {
   return (
     <Link className="poster-link" to={`/title/${t.id}`}>
@@ -90,8 +98,10 @@ export function person(id: string) {
 }
 
 export function Avatar({ id }: { id: string }) {
+  const { me } = useAuth()
   const p = person(id)
-  return <span className="avatar" style={{ background: p.color }} title={p.name} aria-label={p.name} role="img">{p.name[0]}</span>
+  const mine = id === ME && me
+  return <span className="avatar" style={{ background: mine ? seatColors[me.color] : p.color }} title={p.name} aria-label={p.name} role="img">{mine ? me.name[0]?.toUpperCase() : p.name[0]}</span>
 }
 
 export function People({ ids }: { ids: string[] }) {
