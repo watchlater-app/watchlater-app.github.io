@@ -8,7 +8,7 @@ export function Ticket({ t, vote, fresh = false }: { t: Title; vote: VoteState; 
   const { picks } = useStore()
   const part = (id: string) => {
     const suggested = id === ME ? vote.suggested : picks[id] ?? []
-    if (suggested.includes(t.id)) return 'Suggested it'
+    if (suggested.includes(t.id)) return 'Suggested'
     if (!vote.ballots) return ''
     const ballot = vote.ballots[id]
     if (ballot === t.id) return 'Voted for it'
