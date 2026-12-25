@@ -16,6 +16,9 @@ export function useAccountList(id: string | undefined) {
   // One at a time, so a quick second press can't be overtaken by the first.
   const queue = useRef(Promise.resolve())
   const made = useRef(0)
+  /** What the database has, and the newest change of each title. */
+  const sure = useRef<List>({})
+  const newest = useRef<Record<string, number>>({})
 
   const load = useCallback(async (quiet = false) => {
     if (!id) return
@@ -34,6 +37,7 @@ export function useAccountList(id: string | undefined) {
     if (made.current !== changes) return load(quiet)
     const items: List = {}
     for (const row of data) items[row.title.id] = { title: row.title, status: row.status, rating: row.rating ?? undefined }
+    sure.current = items
     remember(data.map((row) => row.title))
     setState({ owner: id, items })
     setTrouble('')
@@ -69,8 +73,7 @@ export function useAccountList(id: string | undefined) {
 
   function put(titleId: string, next: Item | null) {
     if (!id) return
-    made.current++
-    const before = items[titleId]
+    const change = newest.current[titleId] = ++made.current
     const show = (item: Item | null | undefined) => setState((old) => {
       if (old?.owner !== id) return old
       const { [titleId]: _, ...rest } = old.items
@@ -85,7 +88,9 @@ export function useAccountList(id: string | undefined) {
         : await table.delete().eq('title_id', titleId)
       if (owner.current !== id) return
       setTrouble(error ? "That wasn't saved. Check your internet, then try again." : '')
-      if (error) show(before)
+      if (!error) sure.current = { ...sure.current, [titleId]: next! }
+      // A newer change of the same title decides for itself.
+      else if (newest.current[titleId] === change) show(sure.current[titleId])
     })
   }
 

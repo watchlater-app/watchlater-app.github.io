@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from './auth'
-import { remember, type Title } from './data'
+import { oldNames, remember, titles, type Title } from './data'
 import { useAccountList, type Item, type List, type Status } from './list'
 import { popularTitles } from './tmdb'
 
@@ -44,6 +44,15 @@ const start: Saved = {
   hidePlots: false,
 }
 
+/** Lists from before the samples had their real numbers. */
+export function renamed(list: List): List {
+  return Object.fromEntries(Object.entries(list).flatMap(([id, item]) => {
+    const now = oldNames[id] ?? id
+    const title = titles.find((t) => t.id === now) ?? item.title
+    return [[now, { ...item, title }]]
+  }))
+}
+
 /** Other movies on Home. */
 const nextVisit = (s: Saved): Saved => ({ ...s, round: s.round + 1, pool: s.fresh ?? s.pool, fresh: undefined })
 
@@ -51,6 +60,7 @@ function load(): Saved {
   try {
     const s: Saved = { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
     s.text = textSize(s.text)
+    s.list = renamed(s.list)
     remember([...(s.pool ?? []), ...(s.fresh ?? [])])
     return nextVisit(s)
   } catch {
@@ -92,6 +102,16 @@ function useStoreValue() {
     }).catch(() => { /* Home keeps the movies it has. */ })
     return () => { current = false }
   }, [ready, id])
+
+  // A list made before logging in moves into the account. What the account already has stays as it is.
+  useEffect(() => {
+    if (!id || account.loading || !Object.keys(s.list).length) return
+    for (const [titleId, item] of Object.entries(s.list).reverse()) {
+      const { art: _a, colors: _c, ink: _i, ...title } = item.title
+      if (!account.items[titleId]) account.put(titleId, { ...item, title })
+    }
+    set((old) => ({ ...old, list: {} }))
+  }, [id, account, s.list])
 
   return useMemo(() => {
     const patch = (p: Partial<Saved>) => set((old) => ({ ...old, ...p }))
