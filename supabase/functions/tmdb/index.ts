@@ -1,6 +1,8 @@
 // Asks TMDB for movies and series, so the TMDB token never reaches the browser. Only for people who are logged in.
 //   ?find=arrival   search      ?popular   this week's favourites      ?id=movie-329865   one title in full, with cast and trailer
 //   ?room=thriller   what is popular in one category
+//   find and room answer in parts: &from=<next> asks for the next one, and &kind=movie or tv leaves the other out
+//   room also takes &order=top (best rated) or new (newest that is out)
 //   ?watch=movie-329865   where to stream it, in every country (TMDB gets this from JustWatch)
 
 const headers = {
@@ -98,18 +100,48 @@ const once = <T extends { id: string }>(titles: T[]) => titles.filter((t, i) => 
 /** News, reality and talk shows, which TMDB also calls comedy or drama. */
 const SHOWS = [10763, 10764, 10767]
 
-/** Popular titles of one category, movies and series mixed, leaving out the ones almost nobody has rated. */
-async function inRoom(name: string) {
-  const wanted = Object.entries(rooms[name])
+/** TMDB doesn't answer beyond this page. */
+const LAST = 500
+type Kind = 'movie' | 'tv'
+type Order = 'popular' | 'top' | 'new'
+
+/**
+ * One part of a category, movies and series mixed. `next` asks for the part after it.
+ * Popular titles come in two steps: a has the ones many people rated, b goes on with the rest, down to the ones almost nobody rated.
+ */
+async function inRoom(name: string, kind: Kind | undefined, order: Order, step: 'a' | 'b', part: number) {
+  const wanted = Object.entries(rooms[name]).filter(([type]) => !kind || type === kind)
+  const many = name === 'documentary' || name === 'anime' ? 50 : 200
+  const rated: Record<string, string> = order === 'new' ? { 'vote_count.gte': '10' } : step === 'a' ? { 'vote_count.gte': `${many}` } : { 'vote_count.gte': '10', 'vote_count.lte': `${many - 1}` }
+  // One page of each, so popular series don't push the movies out. Two when there is only one kind.
+  const each = wanted.length === 1 ? 2 : 1
+  let more = false
+  const today = new Date().toISOString().slice(0, 10)
   const lists = await Promise.all(wanted.map(async ([type, params]) => {
-    const pages = await Promise.all(['1', '2'].map((page) => tmdb(`discover/${type}`, { ...params, page, sort_by: 'popularity.desc', include_adult: 'false', 'vote_count.gte': name === 'documentary' || name === 'anime' ? '50' : '200' })))
-    // deno-lint-ignore no-explicit-any
-    const fits = pages.flatMap((p) => p.results).filter((raw: any) => name === 'documentary' || !raw.genre_ids?.some((g: number) => SHOWS.includes(g)))
-    // Half movies and half series: series are more popular on TMDB and would push the movies out.
-    // deno-lint-ignore no-explicit-any
-    return once(fits.map((raw: any) => ({ id: `${type}-${raw.id}`, raw, type }))).slice(0, 40 / wanted.length)
+    const day = type === 'movie' ? 'primary_release_date' : 'first_air_date'
+    const sorted: Record<string, string> = order === 'new' ? { sort_by: `${day}.desc`, [`${day}.lte`]: today } : { sort_by: order === 'top' ? 'vote_average.desc' : 'popularity.desc' }
+    const numbers = Array.from({ length: each }, (_, i) => (part - 1) * each + i + 1).filter((n) => n <= LAST)
+    const pages = await Promise.all(numbers.map((page) => tmdb(`discover/${type}`, { ...params, ...rated, page: `${page}`, ...sorted, include_adult: 'false' })))
+    if (pages.some((p) => Math.min(p?.total_pages ?? 1, LAST) > part * each)) more = true
+    return pages.flatMap((p) => p?.results ?? [])
+      // deno-lint-ignore no-explicit-any
+      .filter((raw: any) => name === 'documentary' || !raw.genre_ids?.some((g: number) => SHOWS.includes(g)))
+      // deno-lint-ignore no-explicit-any
+      .map((raw: any) => ({ id: `${type}-${raw.id}`, raw, type }))
   }))
-  return lists.flat().sort((a, b) => b.raw.popularity - a.raw.popularity).map(({ raw, type }) => shape(raw, type))
+  // deno-lint-ignore no-explicit-any
+  const rank = ({ raw }: { raw: any }) => (order === 'top' ? raw.vote_average : order === 'new' ? Date.parse(raw.release_date || raw.first_air_date) : raw.popularity) || 0
+  const titles = once(lists.flat()).sort((a, b) => rank(b) - rank(a)).map(({ raw, type }) => shape(raw, type))
+  return { titles, next: !wanted.length ? null : more ? `${step}${part + 1}` : order === 'popular' && step === 'a' ? 'b1' : null }
+}
+
+/** One part of the search results. Names like "It" fill the first page, and people take up places too, so it reads three at a time. */
+async function search(query: string, kind: Kind | undefined, part: number) {
+  const numbers = [3 * part - 2, 3 * part - 1, 3 * part].filter((n) => n <= LAST)
+  const pages = await Promise.all(numbers.map((page) => tmdb(`search/${kind ?? 'multi'}`, { query, include_adult: 'false', page: `${page}` })))
+  const results = pages.flatMap((p) => p?.results ?? [])
+  const more = pages.some((p) => Math.min(p?.total_pages ?? 1, LAST) > 3 * part)
+  return { titles: once(kind ? results.map((r) => shape(r, kind)) : watchable(results)), next: more ? `${part + 1}` : null }
 }
 
 interface Provider { provider_id: number; provider_name: string; logo_path: string | null }
@@ -157,14 +189,15 @@ Deno.serve(async (req) => {
       const found = await tmdb(`${id[1]}/${id[2]}`, { append_to_response: 'credits,videos' })
       return found ? reply(200, { titles: [shape(found, id[1])], more: more(found) }) : reply(404, { error: 'Not found' })
     }
+    const from = ask.get('from')?.match(/^([ab]?)([1-9]\d{0,2})$/)
+    const kind = ask.get('kind') === 'movie' ? 'movie' : ask.get('kind') === 'tv' ? 'tv' : undefined
+    const order = ask.get('order') === 'top' ? 'top' : ask.get('order') === 'new' ? 'new' : 'popular'
     const find = ask.get('find')?.trim().slice(0, 100)
     if (find) {
-      // Names like "It" fill the first page, and people take up places on it too.
-      const pages = await Promise.all(['1', '2', '3'].map((page) => tmdb('search/multi', { query: find, include_adult: 'false', page })))
-      return reply(200, { titles: once(watchable(pages.flatMap((p) => p?.results ?? []))) })
+      return reply(200, await search(find, kind, Number(from?.[2] ?? 1)))
     }
     const room = ask.get('room')
-    if (room && Object.hasOwn(rooms, room)) return reply(200, { titles: await inRoom(room) })
+    if (room && Object.hasOwn(rooms, room)) return reply(200, await inRoom(room, kind, order, from?.[1] === 'b' ? 'b' : 'a', Number(from?.[2] ?? 1)))
     if (ask.has('popular')) {
       const pages = await Promise.all(['1', '2'].map((page) => tmdb('trending/all/week', { page })))
       return reply(200, { titles: once(watchable(pages.flatMap((p) => p.results))) })

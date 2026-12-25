@@ -30,9 +30,11 @@ beforeAll(async () => {
       credits: { crew: [{ name: 'Denis Villeneuve', job: 'Director' }, { name: 'Someone', job: 'Editor' }], cast: Array.from({ length: 14 }, (_, i) => ({ name: `Actor ${i}`, character: i ? undefined : 'Louise', profile_path: i ? null : '/a.jpg' })) },
       videos: { results: [{ site: 'Vimeo', type: 'Trailer', key: 'vimeo123' }, { site: 'YouTube', type: 'Clip', key: 'clip1234' }, { site: 'YouTube', type: 'Trailer', key: 'bad"key<>' }, { site: 'YouTube', type: 'Trailer', key: 'second_1' }, { site: 'YouTube', type: 'Trailer', key: 'offic-al1', official: true }] } })
     if (url.pathname.endsWith('/tv/95396')) return json({ ...show, created_by: [{ name: 'Dan Erickson' }], vote_average: 9, vote_count: 3 })
-    if (url.searchParams.get('with_genres') === '18') return json({ results: Array.from({ length: 20 }, (_, i) => ({ ...(url.pathname.endsWith('/tv') ? show : raw), id: Number(url.searchParams.get('page')) * 100 + i, popularity: url.pathname.endsWith('/tv') ? 900 : 1 })) })
+    if (url.searchParams.get('with_genres') === '53') return json({ total_pages: url.searchParams.has('vote_count.lte') ? 1 : 3, results: [{ ...raw, id: Number(url.searchParams.get('page')), popularity: 1 }] })
+    if (url.searchParams.get('with_genres') === '18') return json({ total_pages: url.pathname.endsWith('/tv') ? 2 : 900, results: Array.from({ length: 20 }, (_, i) => ({ ...(url.pathname.endsWith('/tv') ? show : raw), id: Number(url.searchParams.get('page')) * 100 + i, popularity: url.pathname.endsWith('/tv') ? 900 : 1 })) })
     if (url.pathname.endsWith('/discover/tv') && url.searchParams.get('with_genres') === '35') return json({ results: [{ ...show, popularity: 9 }, { ...show, id: 1, name: 'A talk show', genre_ids: [35, 10767], popularity: 99 }] })
     if (url.pathname.includes('/discover/')) return json({ results: [url.pathname.endsWith('/tv') ? { ...show, media_type: undefined, popularity: 9 } : { ...raw, media_type: undefined, popularity: 5 }] })
+    if (url.searchParams.get('query') === 'love') return json({ total_pages: 5, results: [{ ...raw, id: Number(url.searchParams.get('page')) }] })
     return json({ results: [raw, { id: 1, media_type: 'person', name: 'Amy Adams' }, show] })
   })
   const file = '../supabase/functions/tmdb/index.ts'
@@ -80,7 +82,8 @@ test('a category mixes movies and series, the most popular first', async () => {
 test('comedy has no talk shows, and thriller is movies only', async () => {
   const names = async (room: string) => (await (await get(`room=${room}`)).json()).titles.map((t: { title: string }) => t.title)
   expect(await names('comedy')).toEqual(['Severance', 'Arrival'])
-  expect(await names('thriller')).toEqual(['Arrival'])
+  // One from each of the two pages.
+  expect(await names('thriller')).toEqual(['Arrival', 'Arrival'])
 })
 
 test('popular series do not push the movies out of a category', async () => {
@@ -88,6 +91,50 @@ test('popular series do not push the movies out of a category', async () => {
   const ids: string[] = titles.map((t: { id: string }) => t.id)
   expect(ids.filter((id) => id.startsWith('movie-'))).toHaveLength(20)
   expect(new Set(ids).size).toBe(40)
+})
+
+test('a category goes on until it runs out, the well-known titles first', async () => {
+  const seen: string[] = [], steps: string[] = []
+  for (let next: string | null = 'a1'; next; ) {
+    steps.push(next)
+    const part = await (await get(`room=thriller&from=${next}`)).json()
+    seen.push(...part.titles.map((t: { id: string }) => t.id))
+    next = part.next
+  }
+  expect(steps).toEqual(['a1', 'a2', 'b1'])
+  // Three pages of known ones, and two of the rest.
+  expect(seen).toHaveLength(4 + 2)
+  expect(toTmdb().at(-1)!.url.searchParams.get('vote_count.lte')).toBe('199')
+})
+
+test('a category stops where TMDB stops, and strange questions start at the beginning', async () => {
+  expect((await (await get('room=drama&from=a500')).json()).next).toBe('b1')
+  expect((await (await get('room=drama&from=b999')).json()).next).toBeNull()
+  expect(toTmdb().every((a) => Number(a.url.searchParams.get('page')) <= 500)).toBe(true)
+  for (const odd of ['x', 'a0', '-1', 'a1;drop', 'c2', '9999']) { asked = []; await get(`room=drama&from=${encodeURIComponent(odd)}`); expect(toTmdb()[0]!.url.searchParams.get('page')).toBe('1') }
+})
+
+test('a category can start with the best rated or the newest, without the ones still to come', async () => {
+  expect((await (await get('room=thriller&order=top&from=a3')).json()).next).toBeNull()
+  expect(toTmdb()[0]!.url.searchParams.get('sort_by')).toBe('vote_average.desc')
+  expect(toTmdb()[0]!.url.searchParams.get('vote_count.gte')).toBe('200')
+  asked = []
+  await get('room=drama&order=new')
+  const [movies, series] = toTmdb().map((a) => a.url.searchParams)
+  expect(movies!.get('sort_by')).toBe('primary_release_date.desc')
+  expect(movies!.get('primary_release_date.lte')).toMatch(/^\d{4}-\d\d-\d\d$/)
+  expect(series!.get('sort_by')).toBe('first_air_date.desc')
+})
+
+test('only movies or only series, in a category and in a search', async () => {
+  await get('room=drama&kind=movie')
+  expect(toTmdb().map((a) => a.url.pathname)).toEqual(['/3/discover/movie', '/3/discover/movie'])
+  asked = []
+  const first = await (await get('find=love&kind=movie')).json()
+  expect(toTmdb()[0]!.url.pathname).toBe('/3/search/movie')
+  expect(first).toMatchObject({ next: '2', titles: [{ id: 'movie-1' }, { id: 'movie-2' }, { id: 'movie-3' }] })
+  expect((await (await get('find=love&kind=movie&from=2')).json()).next).toBeNull()
+  expect((await (await get('room=thriller&kind=tv')).json())).toEqual({ titles: [], next: null })
 })
 
 test('search returns movies and series, never people, and never the token', async () => {

@@ -15,7 +15,16 @@ async function askTitles(params: Record<string, string>) {
   return titles
 }
 
-export const findTitles = (words: string) => askTitles({ find: words })
+/** Some of the titles, and what to ask with to get the ones after them. */
+export interface Part { titles: Title[]; next: string | null }
+export type Order = 'popular' | 'top' | 'new'
+export type Kind = 'All' | Title['kind']
+/** What a search or a category finds, one part at a time. */
+export async function findPart(what: { find: string } | { room: string; order: Order }, kind: Kind, from?: string): Promise<Part> {
+  const { titles, next } = await ask<Partial<Part> & { titles: Title[] }>({ ...what, ...(kind !== 'All' && { kind: kind === 'Movie' ? 'movie' : 'tv' }), ...(from && { from }) })
+  remember(titles)
+  return { titles, next: next ?? null }
+}
 
 /** Keeps an answer for this visit, but forgets a failure so it can be tried again. */
 const kept = new Map<string, Promise<unknown>>()
@@ -44,9 +53,6 @@ export const aboutTitle = (id: string) => once(`about ${id}`, async () => {
 
 /** This week's favourites. */
 export const popularTitles = () => once('popular', () => askTitles({ popular: '1' }))
-
-/** What is popular in one category, such as thriller or anime. */
-export const roomTitles = (room: string) => once(`room ${room}`, () => askTitles({ room }))
 
 export interface Services { link: string | null; free: Service[]; stream: Service[]; rent: Service[]; buy: Service[] }
 export const whereToWatch = (id: string) => once(`watch ${id}`, async (): Promise<Services> => {

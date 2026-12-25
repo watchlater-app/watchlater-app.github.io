@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import { Friends } from './Friends'
 import { byId, image, isReal, ME, titles, type Title } from './data'
 import type { Status } from './list'
@@ -13,7 +13,7 @@ import { AlertOffer, Alerts } from './AlertSwitch'
 import { Install } from './Install'
 import { cards, useOnce, usePeople } from './people'
 import { FromFriends, Postcard, Suggest, Undo, type Answered } from './Postcard'
-import { aboutTitle, findTitles, popularTitles, roomTitles, type More } from './tmdb'
+import { aboutTitle, findPart, popularTitles, type Kind, type More, type Order, type Part } from './tmdb'
 import { WatchFirst, WhereToWatch } from './WhereToWatch'
 import { Avatar, Back, calm, facts, Glow, Icon, Poster, PosterLink, Scene, Shelf, Stars } from './ui'
 
@@ -87,26 +87,68 @@ const FEW = 12
 /** How many postcards Home shows at once. */
 const SOME = 2
 
-interface Found { key: string; titles: Title[]; failed?: string }
+interface Found extends Part { key: string; failed?: string }
+
+/** What was found this visit and how far down someone was, so Back returns to the same place. */
+const kept = new Map<string, Found>()
+const places = new Map<string, number>()
 
 /** Real results for people with an account, the samples for everyone else. */
-function useFound(words: string, room: Room | undefined): { titles: Title[]; busy: boolean; failed: string; retry: () => void } {
+function useFound(words: string, room: Room | undefined, kind: Kind, order: Order) {
   const { id } = useAuth()
-  const [found, setFound] = useState<Found>()
+  const key = `${words ? 'find' : 'room'} ${words || room} ${kind} ${order}`
+  const [found, setFound] = useState<Found | undefined>(() => kept.get(key))
   const [tries, setTries] = useState(0)
-  const key = words || `room ${room}`
+  /** Why the next part didn't come. */
+  const [stuck, setStuck] = useState('')
+  const asking = useRef('')
+  const get = (from?: string): Promise<Part> => (words ? findPart({ find: words }, kind, from) : room ? findPart({ room, order }, kind, from) : popularTitles().then((titles) => ({ titles, next: null })))
+  const keep = (f: Found) => { if (kept.size > 40) kept.clear(); kept.set(f.key, f) }
   useEffect(() => {
     if (!id) return
+    setStuck('')
+    const before = kept.get(key)
+    if (before) return setFound(before)
     let current = true
-    const show = (f: Found) => { if (current) setFound(f) }
     // Waits for a short pause in the typing before asking.
     const timer = setTimeout(() => {
-      (words ? findTitles(words) : room ? roomTitles(room) : popularTitles()).then((titles) => show({ key, titles }), (e: Error) => show({ key, titles: [], failed: e.message }))
+      get().then((part) => { keep({ key, ...part }); if (current) setFound({ key, ...part }) }, (e: Error) => { if (current) setFound({ key, titles: [], next: null, failed: e.message }) })
     }, words ? 350 : 0)
     return () => { current = false; clearTimeout(timer) }
-  }, [id, words, room, key, tries])
-  if (!id) return { titles: titles.filter((t) => (!room || !!words || t.genres.includes(rooms[room].genre)) && `${t.title} ${t.genres.join(' ')}`.toLowerCase().includes(words.toLowerCase())), busy: false, failed: '', retry: () => {} }
-  return { titles: found?.titles ?? [], busy: found?.key !== key, failed: found?.failed ?? '', retry: () => { setFound(undefined); setTries((n) => n + 1) } }
+  }, [id, key, tries])
+
+  /** Puts the next part under what is already there. */
+  async function more() {
+    if (found?.key !== key || !found.next || asking.current === key) return
+    asking.current = key
+    setStuck('')
+    try {
+      const part = await get(found.next)
+      const have = new Set(found.titles.map((t) => t.id))
+      const all = { key, titles: [...found.titles, ...part.titles.filter((t) => !have.has(t.id))], next: part.next }
+      keep(all)
+      setFound((old) => (old?.key === key ? all : old))
+    } catch (e) {
+      setStuck((e as Error).message)
+    } finally {
+      if (asking.current === key) asking.current = ''
+    }
+  }
+  if (!id) return { key, titles: titles.filter((t) => (!room || !!words || t.genres.includes(rooms[room].genre)) && `${t.title} ${t.genres.join(' ')}`.toLowerCase().includes(words.toLowerCase())), next: null, busy: false, failed: '', stuck: '', retry: () => {}, more }
+  return { key, titles: found?.titles ?? [], next: found?.key === key ? found.next : null, busy: found?.key !== key, failed: found?.failed ?? '', stuck, retry: () => { setFound(undefined); setTries((n) => n + 1) }, more }
+}
+
+/** Asks for more a little before someone reaches the end. */
+function MoreBelow({ titles, stuck, onNear }: { titles: Title[]; stuck: string; onNear: () => void }) {
+  const end = useRef<HTMLDivElement>(null)
+  // Looks again after every part: a tall screen can need several.
+  useEffect(() => {
+    if (stuck) return
+    const watch = new IntersectionObserver(([x]) => { if (x!.isIntersecting) onNear() }, { rootMargin: '0px 0px 1200px' })
+    watch.observe(end.current!)
+    return () => watch.disconnect()
+  }, [titles, stuck])
+  return <div ref={end} className="more-below">{stuck ? <p className="problem">{stuck} <button className="quiet inline" onClick={onNear}>Try again</button></p> : <p className="empty">Loading more…</p>}</div>
 }
 
 const sampleRooms = (Object.keys(rooms) as Room[]).filter((r) => titles.some((t) => t.genres.includes(rooms[r].genre)))
@@ -121,15 +163,30 @@ export function Search() {
   const q = params.get('q') ?? ''
   const words = q.trim()
   const room = words ? undefined : roomOf(params.get('room'))
-  const [kind, setKind] = useState<'All' | Title['kind']>('All')
-  const all = useFound(words, room)
+  const asked = params.get('kind')
+  const kind: Kind = (words || room) && (asked === 'Movie' || asked === 'Series') ? asked : 'All'
+  const wish = params.get('order')
+  const order: Order = room && (wish === 'top' || wish === 'new') ? wish : 'popular'
+  const all = useFound(words, room, kind, order)
+  const show = (k: Kind, o: Order) => setParams({ ...(words ? { q } : { room: room! }), ...(k !== 'All' && { kind: k }), ...(o !== 'popular' && { order: o }) }, { replace: true })
+  const wentBack = useNavigationType() === 'POP'
+  useEffect(() => {
+    // After the page itself went to the top.
+    const y = places.get(all.key)
+    if (wentBack && y) setTimeout(() => scrollTo({ top: y, behavior: 'instant' }))
+  }, [])
+  useEffect(() => {
+    const note = () => places.set(all.key, scrollY)
+    addEventListener('scroll', note, { passive: true })
+    return () => removeEventListener('scroll', note)
+  }, [all.key])
   const { pool = [] } = useStore()
   // Some rooms only have movies, so there is nothing to choose there.
-  const choice = !!words || !!room && (all.titles.some((t) => t.kind === 'Movie') && all.titles.some((t) => t.kind === 'Series'))
+  const choice = !!words || !!room && (id ? !('moviesOnly' in rooms[room]) : all.titles.some((t) => t.kind === 'Movie') && all.titles.some((t) => t.kind === 'Series'))
   const found = all.titles.filter((t) => !choice || kind === 'All' || t.kind === kind)
   // The ones kept from last time show straight away, while newer ones load.
   const popular = id && !words && !room && !all.failed ? (all.titles.length && !all.busy ? all.titles : pool) : []
-  const enter = (next?: Room) => { setKind('All'); setParams(next ? { room: next } : {}); scrollTo({ top: 0 }) }
+  const enter = (next?: Room) => { setParams(next ? { room: next } : {}); scrollTo({ top: 0 }) }
   const label = id ? 'Movie or series' : 'Title or genre'
   return (
     <>
@@ -139,17 +196,20 @@ export function Search() {
       <label className="field">
         <Icon name="search" />
         <span className="sr">{label}</span>
-        <input type="search" value={q} onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })} placeholder={label} />
+        <input type="search" value={q} onChange={(e) => setParams(e.target.value ? { q: e.target.value, ...(words && kind !== 'All' && { kind }) } : {}, { replace: true })} placeholder={label} />
       </label>
       {popular.length > 0 && (['Movie', 'Series'] as const).map((k) => {
         const some = popular.filter((t) => t.kind === k)
         return some.length > 0 && <section key={k} className="popular"><h2>Popular {k === 'Movie' ? 'movies' : 'series'} this week</h2><Shelf>{some.map((t) => <PosterLink key={t.id} t={t} note={<Name t={t} />} />)}</Shelf></section>
       })}
       {!words && (room ? <RoomHead room={room} popular={pool} onLeave={() => enter()} /> : <Corridor popular={pool} only={id ? undefined : sampleRooms} onOpen={enter} />)}
+      {(choice || (id && room)) && <div className="narrow">
       {choice && <div className="chips" role="group" aria-label="Type">
         {(['All', 'Movie', 'Series'] as const).map((k) => (
-          <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'Movie' ? 'Movies' : k}</button>
+          <button key={k} aria-pressed={kind === k} onClick={() => show(k, order)}>{k === 'Movie' ? 'Movies' : k}</button>
         ))}
+      </div>}
+      {id && room && <label className="order"><span className="sr">Order</span><select value={order} onChange={(e) => show(kind, e.target.value as Order)}><option value="popular">Popular</option><option value="top">Top rated</option><option value="new">Newest</option></select></label>}
       </div>}
       {!id && <p className="empty">These are {titles.length} samples. <Link to="/join">Create an account</Link> to search every movie and series.</p>}
       <p className="sr" role="status">{all.busy ? 'Searching' : `${found.length} found`}</p>
@@ -157,6 +217,7 @@ export function Search() {
         : popular.length ? null
         : found.length ? <div key={room} className={`grid ${all.busy ? 'busy' : ''} ${room ? 'lit' : ''}`} style={room && { '--light': rooms[room].light } as CSSProperties}>{found.map((t) => <PosterLink key={t.id} t={t} note={id && <Name t={t} />} />)}</div>
         : <p className="empty">{all.busy ? 'Searching…' : words ? `No ${kind === 'All' ? 'title' : kind.toLowerCase()} matches “${words}”.` : 'Nothing here right now.'}</p>}
+      {!all.busy && !all.failed && !popular.length && (all.next ? <MoreBelow titles={all.titles} stuck={all.stuck} onNear={all.more} /> : id && found.length > 20 && <p className="empty more-below">That's the end: {found.length.toLocaleString('en')} titles.</p>)}
     </>
   )
 }

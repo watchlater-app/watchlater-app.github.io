@@ -5,9 +5,9 @@ import { calm, Shelf } from './ui'
 /** The categories in Search: name, light, the genre TMDB calls it, and a still for when nothing popular fits. */
 export const rooms = {
   comedy: { name: 'Comedy', light: '#f0a3a8', genre: 'Comedy', still: 'budapest' },
-  thriller: { name: 'Thriller', light: '#8fae72', genre: 'Thriller', still: 'parasite' },
-  romance: { name: 'Romance', light: '#e58f7b', genre: 'Romance', still: '' },
-  horror: { name: 'Horror', light: '#c9553f', genre: 'Horror', still: 'get-out' },
+  thriller: { name: 'Thriller', light: '#8fae72', genre: 'Thriller', still: 'parasite', moviesOnly: true },
+  romance: { name: 'Romance', light: '#e58f7b', genre: 'Romance', still: '', moviesOnly: true },
+  horror: { name: 'Horror', light: '#c9553f', genre: 'Horror', still: 'get-out', moviesOnly: true },
   scifi: { name: 'Sci-fi', light: '#86b7cf', genre: 'Sci-fi', still: 'arrival' },
   anime: { name: 'Anime', light: '#7fc4b4', genre: '', still: 'spirited-away' },
   animation: { name: 'Animation', light: '#b78be0', genre: '', still: 'spider-verse' },
