@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { alertFriend } from './alerts'
+import { alertFriend, keepAlerts } from './alerts'
 import { useAuth, type Profile } from './auth'
 import { remember, type Title } from './data'
 import { readLast, saveLast } from './last'
@@ -10,7 +10,7 @@ import { meet } from './ui'
 export interface Person extends Profile { id: string; stats_open?: boolean }
 /** A movie one friend suggested to another. The sender never sees a "no": to them it stays new. */
 export interface Tip { title: Title; note: string; answer: 'new' | 'added' | 'seen' | 'watched'; who: Person }
-export interface Circle { code: string; friends: Person[]; requests: Person[]; received: Tip[]; sent: Tip[] }
+export interface Circle { code: string; friends: Person[]; requests: Person[]; /** People who haven't answered your request. */ asked?: Person[]; received: Tip[]; sent: Tip[] }
 type Row = Omit<Tip, 'who'> & { from?: Person; to?: Person }
 
 const problems: Record<string, string> = {
@@ -26,10 +26,11 @@ async function call<T = void>(name: string, args: Record<string, unknown> = {}):
 }
 
 async function fetchCircle(id: string): Promise<Circle> {
-  const [people, links, tips] = await Promise.all([
+  const [people, links, tips, asked] = await Promise.all([
     supabase.from('profiles').select('id, name, color, face, code, stats_open').order('name'),
     supabase.from('friendships').select('from_id, to_id, accepted'),
     call<{ received: Row[]; sent: Row[] }>('my_tips'),
+    call<Person[]>('my_requests'),
   ])
   if (people.error || links.error) throw new Error()
   const accepted = new Set(links.data.filter((l) => l.accepted).map((l) => (l.from_id === id ? l.to_id : l.from_id)))
@@ -39,6 +40,7 @@ async function fetchCircle(id: string): Promise<Circle> {
     code: people.data.find((p) => p.id === id)?.code ?? '',
     friends: people.data.filter((p) => accepted.has(p.id)),
     requests: people.data.filter((p) => asking.has(p.id)),
+    asked,
     received: tips.received.map(tip),
     sent: tips.sent.map(tip),
   }
@@ -78,6 +80,8 @@ function usePeopleValue() {
       if (turn === latest.current) setFailed(true)
     }
   }, [id])
+
+  useEffect(() => { if (id) keepAlerts().catch(() => {}) }, [id])
 
   useEffect(() => {
     reload()

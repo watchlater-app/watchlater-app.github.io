@@ -572,3 +572,11 @@ form.suggest { padding: 1.125rem; border-radius: 1rem; background: var(--raised)
 .install dl { margin: 0; }
 .install dt { font-weight: 650; }
 .install dd { margin: 0.125rem 0 0.875rem; color: var(--muted); }
+
+/* Offered once on Home */
+.offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; margin-top: 1.5rem; padding: 1.25rem; border-radius: 1.25rem; }
+.offer > div:first-child { flex: 1 1 18rem; }
+.offer h2 { margin: 0; font-size: calc(1.188rem * var(--type)); }
+.offer p { margin: 0.25rem 0 0; color: var(--muted); }
+.offer .actions { margin: 0; }
+.under { display: block; margin: 0.25rem 0 0 2.625rem; color: var(--muted); font-size: calc(0.875rem * var(--type)); }

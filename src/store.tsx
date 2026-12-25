@@ -116,7 +116,10 @@ function useStoreValue() {
       trouble: account.trouble,
       reload: account.reload,
       setStatus: (t: Title, status: Status | null) => put(t, status && { ...items[t.id], title: t, status }),
-      rate: (t: Title, rating: number) => put(t, { title: t, status: 'watched', rating }),
+      /** Zero takes the stars away. */
+      rate: (t: Title, rating: number) => put(t, { title: t, status: rating ? 'watched' : items[t.id]?.status ?? 'watched', rating: rating || undefined }),
+      /** Keeps the status and stars, with newer facts about the title. */
+      refresh: (t: Title) => { if (items[t.id]) put(t, { ...items[t.id]!, title: t }) },
       setTheme: (theme: Saved['theme']) => patch({ theme }),
       setSolid: (solid: boolean) => patch({ solid }),
       setLook: (look: Partial<Pick<Saved, 'text' | 'calm' | 'hidePlots' | 'services'>>) => patch(look),

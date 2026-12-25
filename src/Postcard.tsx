@@ -90,7 +90,8 @@ export function Suggest({ t, onSent }: { t: Title; onSent: (said: string) => voi
           </label>
         ))}
       </fieldset>
-      {friend && (
+      {before && before.answer !== 'new' && <p className="empty">{friend!.name} already answered this one.</p>}
+      {friend && (!before || before.answer === 'new') && (
         <>
           <label className="labelled">
             <span>Why would {friend.name} like it? <small>You can leave this empty</small></span>
@@ -114,6 +115,7 @@ export function Sent() {
   return (
     <section>
       <h2>You suggested</h2>
+      <p className="empty">Each one leaves this list by itself: after 30 days if they answered, after 60 if not.</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {circle.sent.map((x) => (
         <div key={x.who.id + x.title.id} className="line sent">

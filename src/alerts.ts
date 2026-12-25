@@ -19,12 +19,23 @@ export async function turnOnAlerts(): Promise<string | undefined> {
     const { pushManager } = await navigator.serviceWorker.ready
     const device = await pushManager.getSubscription() ?? await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: data.key })
     const saved = await supabase.rpc('alerts_on', { device: device.endpoint })
-    if (!saved.error) return
-    await device.unsubscribe()
+    if (saved.error) await device.unsubscribe()
+    else {
+      // Shows at once that it works here, and what to look for.
+      const here = await navigator.serviceWorker.ready
+      await here.showNotification('Alerts are on', { body: "You'll see one like this when a friend suggests something.", tag: 'suggestion', icon: './icon-512.png' }).catch(() => {})
+      return
+    }
   } catch {
     // Some browsers have the feature but refuse to use it.
   }
   return failed
+}
+
+/** Every visit, in case our side forgot this device. */
+export async function keepAlerts() {
+  const device = await current()
+  if (device && Notification.permission === 'granted') await supabase.rpc('alerts_on', { device: device.endpoint })
 }
 
 /** Also used when someone logs out, so their alerts don't reach the next person on this device. */

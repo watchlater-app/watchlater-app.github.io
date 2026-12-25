@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router-dom'
 
 /** Chrome and Edge offer this when they can install the app with one press. Other browsers never do. */
 interface Offer extends Event { prompt: () => Promise<unknown> }
@@ -16,9 +17,13 @@ const listen = (f: () => void) => { listeners.add(f); return () => { listeners.d
 export function Install() {
   const ready = useSyncExternalStore(listen, () => offer)
   const [open] = useState(() => matchMedia('(display-mode: standalone)').matches)
+  // Someone who asked how to do this lands right on it.
+  const wanted = !!useLocation().state?.install
+  const box = useRef<HTMLDetailsElement>(null)
+  useEffect(() => { if (wanted) requestAnimationFrame(() => box.current?.scrollIntoView({ block: 'center', behavior: 'instant' })) }, [wanted])
   if (open) return null
   return (
-    <details className="manage install">
+    <details ref={box} className="manage install" open={wanted}>
       <summary>Get WatchLater as an app</summary>
       <p>It gets its own icon and opens without the browser around it.</p>
       {ready ? (

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Friends } from './Friends'
 import { byId, image, isReal, ME, titles, type Title } from './data'
@@ -9,6 +9,7 @@ import { Corridor, RoomHead, roomOf, rooms, type Room } from './Rooms'
 import { AccountSettings } from './Settings'
 import { Table } from './Table'
 import { listNames } from './nightRules'
+import { AlertOffer } from './AlertSwitch'
 import { Install } from './Install'
 import { cards, useOnce, usePeople } from './people'
 import { FromFriends, Postcard, Suggest } from './Postcard'
@@ -67,6 +68,7 @@ export function Home() {
         )}
       </section>
       <p className="said home-said" role="status">{said}</p>
+      {id && <AlertOffer />}
 
       <section>
         <h2>Your list</h2>
@@ -190,6 +192,12 @@ export function TitlePage() {
   const [suggesting, setSuggesting] = useState(false)
   const [sent, setSent] = useState('')
   const go = useNavigate()
+  // A title saved before it had a poster or a date gets them now.
+  const saved = t && s.items[t.id]
+  const newer = !waiting && !s.loading && !!t && !!saved && isReal(t.id) && !!more && (['title', 'poster', 'scene', 'year', 'overview'] as const).some((k) => t[k] !== saved.title[k])
+  const tried = useRef('')
+  // Once per title, so a failed save isn't tried again and again.
+  useEffect(() => { if (newer && tried.current !== t.id) { tried.current = t.id; s.refresh(t) } })
   if (!t && waiting) return <p className="empty" role="status">Opening…</p>
   if (!t && !id && isReal(titleId)) return <><h1>Log in to see this</h1><p className="empty">Movies outside the samples need an account. <Link to="/login">Log in</Link> or <Link to="/join">create one</Link>.</p></>
   if (!t) return <><h1>Not found</h1><p className="empty">That title isn't here, or the internet is gone. <Link to="/search">Search instead</Link></p></>
@@ -198,7 +206,8 @@ export function TitlePage() {
   // Adding or watching a movie a friend suggested also answers them.
   const asked = gifts.some((x) => x.title.id === t.id)
   const set = (next: Status | null) => { if (asked && next) run(() => answer(t.id, next === 'watched' ? 'seen' : 'added')); else s.setStatus(t, next) }
-  const rate = (n: number) => { if (s.loading) return; s.rate(t, n); if (asked) run(() => answer(t.id, 'seen')) }
+  // One after the other, so the answer can't overtake the stars.
+  const rate = (n: number) => { if (s.loading) return; if (asked) run(async () => { await answer(t.id, 'seen'); s.rate(t, n) }); else s.rate(t, n) }
   return (
     <article className="title-page">
       <Glow t={t} />
@@ -238,6 +247,7 @@ export function TitlePage() {
         {more?.cast.length ? <Cast people={more.cast} /> : null}
         <h2>Your rating</h2>
         <Stars value={item?.rating ?? 0} onRate={rate} label={`Rate ${t.title}`} />
+        {!!item?.rating && <button className="quiet left" onClick={() => rate(0)}>Remove rating</button>}
       </div>
     </article>
   )

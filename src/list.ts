@@ -15,18 +15,23 @@ export function useAccountList(id: string | undefined) {
   owner.current = id
   // One at a time, so a quick second press can't be overtaken by the first.
   const queue = useRef(Promise.resolve())
+  const made = useRef(0)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     if (!id) return
+    // Changes on their way are saved first, or the older list would undo them on the screen.
+    await queue.current
+    const changes = made.current
     // The database sends at most 1,000 at a time.
     const data: { title: Title; status: Status; rating: number | null }[] = []
     for (let more = true; more;) {
       const part = await supabase.from('list_items').select('title, status, rating').order('changed_at', { ascending: false }).order('title_id').range(data.length, data.length + 999)
       if (owner.current !== id) return
-      if (part.error) return setTrouble("Couldn't load your list.")
+      if (part.error) return quiet ? undefined : setTrouble("Couldn't load your list.")
       data.push(...part.data)
       more = part.data.length === 1000
     }
+    if (made.current !== changes) return load(quiet)
     const items: List = {}
     for (const row of data) items[row.title.id] = { title: row.title, status: row.status, rating: row.rating ?? undefined }
     remember(data.map((row) => row.title))
@@ -35,6 +40,14 @@ export function useAccountList(id: string | undefined) {
   }, [id])
 
   useEffect(() => { load() }, [load])
+
+  // An app can stay open for days, while its owner changes the list on another device.
+  useEffect(() => {
+    let last = Date.now()
+    const look = () => { if (document.hidden || Date.now() - last < 5 * 60_000) return; last = Date.now(); load(true) }
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [load])
 
   // A failed change is already undone, so its message can go by itself. A list that didn't load keeps its message.
   const loaded = state?.owner === id
@@ -56,6 +69,7 @@ export function useAccountList(id: string | undefined) {
 
   function put(titleId: string, next: Item | null) {
     if (!id) return
+    made.current++
     const before = items[titleId]
     const show = (item: Item | null | undefined) => setState((old) => {
       if (old?.owner !== id) return old
@@ -75,7 +89,8 @@ export function useAccountList(id: string | undefined) {
     })
   }
 
+  const reload = useCallback(() => load(), [load])
   const loading = !!id && state?.owner !== id
   /** While loading nothing can be changed. Blank means there isn't even an older list to show. */
-  return { items, loading, blank: loading && !last, trouble: id ? trouble : '', reload: load, put }
+  return { items, loading, blank: loading && !last, trouble: id ? trouble : '', reload, put }
 }
