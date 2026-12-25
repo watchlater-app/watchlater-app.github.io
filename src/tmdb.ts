@@ -1,4 +1,5 @@
 import { remember, type Title } from './data'
+import { oncePerService, type Service } from './services'
 import { supabase } from './supabase'
 
 /** Asks our own server function, which asks TMDB. It only answers people who are logged in. */
@@ -47,6 +48,8 @@ export const popularTitles = () => once('popular', () => askTitles({ popular: '1
 /** What is popular in one category, such as thriller or anime. */
 export const roomTitles = (room: string) => once(`room ${room}`, () => askTitles({ room }))
 
-export interface Service { name: string; logo: string | null; countries: string[] }
 export interface Services { link: string | null; free: Service[]; stream: Service[]; rent: Service[]; buy: Service[] }
-export const whereToWatch = (id: string) => once(`watch ${id}`, async () => (await ask<{ services: Services }>({ watch: id })).services)
+export const whereToWatch = (id: string) => once(`watch ${id}`, async (): Promise<Services> => {
+  const { services: s } = await ask<{ services: Services }>({ watch: id })
+  return { link: s.link, free: oncePerService(s.free), stream: oncePerService(s.stream), rent: oncePerService(s.rent), buy: oncePerService(s.buy) }
+})

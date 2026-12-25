@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { countryName, countryTag, guessCountry } from './countries'
+import { listNames } from './nightRules'
+import { plainName, type Service } from './services'
 import { useStore } from './store'
-import { whereToWatch, type Service, type Services } from './tmdb'
+import { whereToWatch, type Services } from './tmdb'
 import { calm, Icon } from './ui'
 
 const ways: [keyof Omit<Services, 'link'>, string][] = [['free', 'Free'], ['stream', 'With a subscription'], ['rent', 'Rent'], ['buy', 'Buy']]
 
 /** The services someone pays for first, then the ones around here. */
 function sortFor(mine: string[], here: string) {
-  const rank = (x: Service) => (mine.includes(x.name) ? 2 : 0) + (x.countries.includes(here) ? 1 : 0)
+  const rank = (x: Service) => (mine.some((n) => plainName(n).name === x.name) ? 2 : 0) + (x.countries.includes(here) ? 1 : 0)
   return (list: Service[]) => [...list].sort((a, b) => rank(b) - rank(a))
 }
 
@@ -86,7 +88,9 @@ function Way({ title, list, link, paid }: { title: string; list: Service[]; link
   const [open, setOpen] = useState('')
   const [all, setAll] = useState(false)
   const here = guessCountry()
-  const has = (x: Service) => paid && mine.includes(x.name)
+  // Someone may have saved the longer name before.
+  const saved = (n: string) => plainName(n).name
+  const has = (x: Service) => paid && mine.some((n) => saved(n) === x.name)
   // Sorted once, so nothing jumps away while you tap.
   const [sorted] = useState(() => sortFor(paid ? mine : [], here)(list))
   const chosen = sorted.find((x) => x.name === open)
@@ -107,12 +111,13 @@ function Way({ title, list, link, paid }: { title: string; list: Service[]; link
       {chosen && (
         <div className="places">
           <p><strong>{chosen.name}</strong> has it in</p>
+          {!!chosen.through?.length && <small>Sometimes sold through {listNames(chosen.through)}</small>}
           <ul>
             {[...chosen.countries].sort((a, b) => Number(b === here) - Number(a === here) || countryName(a).localeCompare(countryName(b))).map((c) => (
               <li key={c}>{link ? <a href={`${link}?locale=${c}`} target="_blank" rel="noreferrer">{countryName(c)}</a> : countryName(c)}</li>
             ))}
           </ul>
-          {paid && <button className="btn" aria-pressed={has(chosen)} onClick={() => setLook({ services: has(chosen) ? mine.filter((n) => n !== chosen.name) : [...mine, chosen.name] })}>{has(chosen) ? "I don't subscribe anymore" : 'I subscribe'}</button>}
+          {paid && <button className="btn" aria-pressed={has(chosen)} onClick={() => setLook({ services: has(chosen) ? mine.filter((n) => saved(n) !== chosen.name) : [...mine, chosen.name] })}>{has(chosen) ? "I don't subscribe anymore" : 'I subscribe'}</button>}
         </div>
       )}
       {sorted.length > FEW && <button className="quiet left" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show ${sorted.length - FEW} more`}</button>}
