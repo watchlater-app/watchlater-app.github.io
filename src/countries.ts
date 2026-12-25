@@ -1,7 +1,7 @@
 const names = new Intl.DisplayNames(['en'], { type: 'region' })
 export const countryName = (code: string) => names.of(code) ?? code
 
-// The phone's language says little about where someone is, so the clock is asked first.
+// The device's language says little about where someone is, so the clock is asked first.
 const clocks: Record<string, string> = { 'Asia/Tokyo': 'JP', 'Africa/Nairobi': 'KE', 'Africa/Kampala': 'UG', 'Africa/Dar_es_Salaam': 'TZ', 'Africa/Johannesburg': 'ZA', 'Africa/Lagos': 'NG', 'Europe/London': 'GB' }
 
 /** Only used to put services from around here first, so a wrong guess hides nothing. */

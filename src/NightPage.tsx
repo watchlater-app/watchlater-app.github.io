@@ -80,7 +80,7 @@ export function NightPage() {
   const before = useRef(key)
   useEffect(() => {
     if (before.current === key) return
-    // The night moved on, here or on a friend's phone. A first suggestion only gives the night its number.
+    // The night moved on, here or on a friend's device. A first suggestion only gives the night its number.
     const started = before.current === 'undefined-suggest'
     if (!n && before.current.endsWith('-vote')) setFresh(true)
     before.current = key

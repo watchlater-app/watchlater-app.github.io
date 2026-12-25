@@ -113,7 +113,7 @@ function useGroupsValue() {
   useEffect(() => { loadGroup() }, [loadGroup])
 
   const shown = group && group.id === chosen ? group : undefined
-  // Friends act on their own phones, so look again: often during a movie night, now and then otherwise.
+  // Friends act on their own devices, so look again: often during a movie night, now and then otherwise.
   const busy = !!shown?.tonight
   useEffect(() => {
     if (!id) return

@@ -12,7 +12,7 @@ export function useAccountList(id: string | undefined) {
   const [trouble, setTrouble] = useState('')
   const owner = useRef(id)
   owner.current = id
-  // One at a time, so a quick second tap can't be overtaken by the first.
+  // One at a time, so a quick second press can't be overtaken by the first.
   const queue = useRef(Promise.resolve())
 
   const load = useCallback(async () => {
@@ -54,7 +54,7 @@ export function useAccountList(id: string | undefined) {
         ? await table.upsert({ title_id: titleId, title: next.title, status: next.status, rating: next.rating ?? null })
         : await table.delete().eq('title_id', titleId)
       if (owner.current !== id) return
-      setTrouble(error ? "That wasn't saved. Check your internet, then tap it again." : '')
+      setTrouble(error ? "That wasn't saved. Check your internet, then try again." : '')
       if (error) show(before)
     })
   }

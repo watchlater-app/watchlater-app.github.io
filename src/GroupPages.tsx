@@ -178,7 +178,7 @@ export function RealGroup() {
             {g.shared.filter((s) => s.by === who).map(({ title: t }) => <PosterLink key={t.id} t={t} note={<span><b>{t.title}</b><br />{t.genres[0]}{items[t.id]?.status === 'watched' && <span className="tag">, seen</span>}</span>} />)}
           </Shelf>
         </section>
-      )) : <section><h2>Shared list</h2><p className="empty">Nothing here yet. <Link to="/search">Find a movie</Link>, open it and tap Share it.</p></section>}
+      )) : <section><h2>Shared list</h2><p className="empty">Nothing here yet. <Link to="/search">Find a movie</Link>, open it and choose Share it.</p></section>}
 
       {g.past.length > 0 && (
         <section>
