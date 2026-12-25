@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth, type Profile } from './auth'
 import { ME, remember, type Title } from './data'
+import { readLast, saveLast } from './last'
 import { supabase } from './supabase'
 import { meet } from './ui'
 
@@ -69,6 +70,13 @@ function mine<T>(data: T, id: string): T {
 
 const CURRENT = 'watchlater-group'
 
+/** Makes the names, faces and movies in a group known to the rest of the app. */
+function introduce(g: GroupState) {
+  const nights = [...g.past, ...(g.tonight ? [g.tonight] : [])]
+  meet([...nights.flatMap((n) => n.seats), ...g.people])
+  remember([...g.shared.map((s) => s.title), ...nights.flatMap((n) => [...n.titles, ...(n.winner ? [n.winner] : [])])])
+}
+
 function useGroupsValue() {
   const { id } = useAuth()
   const [list, setList] = useState<{ owner: string; groups: GroupCard[] }>()
@@ -77,7 +85,16 @@ function useGroupsValue() {
   const [failed, setFailed] = useState(false)
   const latest = useRef(0)
 
-  const groups = id && list?.owner === id ? list.groups : undefined
+  // Until the newest version arrives, what this person saw last time stands in.
+  const last = useMemo(() => {
+    const saved = id ? readLast('groups', id) : undefined
+    saved?.groups.forEach((g) => meet(g.people))
+    if (saved?.group) introduce(saved.group)
+    return saved
+  }, [id])
+
+  const fresh = id && list?.owner === id ? list.groups : undefined
+  const groups = fresh ?? last?.groups
   const chosen = groups?.find((g) => g.id === current)?.id ?? groups?.[0]?.id
 
   const loadList = useCallback(async () => {
@@ -93,15 +110,13 @@ function useGroupsValue() {
   }, [id])
 
   const loadGroup = useCallback(async () => {
-    if (!id || !chosen) return
     // An older answer must not replace a newer one.
     const turn = ++latest.current
+    if (!id || !chosen) return
     try {
       const g = mine(await call<GroupState>('group_state', { g: chosen }), id)
       if (turn !== latest.current) return
-      const nights = [...g.past, ...(g.tonight ? [g.tonight] : [])]
-      meet([...nights.flatMap((n) => n.seats), ...g.people])
-      remember([...g.shared.map((s) => s.title), ...nights.flatMap((n) => [...n.titles, ...(n.winner ? [n.winner] : [])])])
+      introduce(g)
       setGroup((old) => (JSON.stringify(old) === JSON.stringify(g) ? old : g))
       setFailed(false)
     } catch {
@@ -112,7 +127,9 @@ function useGroupsValue() {
   useEffect(() => { loadList() }, [loadList])
   useEffect(() => { loadGroup() }, [loadGroup])
 
-  const shown = group && group.id === chosen ? group : undefined
+  const now = group && group.id === chosen ? group : undefined
+  const shown = now ?? (chosen && last?.group?.id === chosen ? last.group : undefined)
+  useEffect(() => { if (id && fresh && (now || !chosen)) saveLast('groups', id, { groups: fresh, group: now }) }, [id, fresh, now, chosen])
   // Friends act on their own devices, so look again: often during a movie night, now and then otherwise.
   const busy = !!shown?.tonight
   useEffect(() => {
