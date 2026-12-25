@@ -2,38 +2,50 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { byId, friends, groupName, ME, titles, type Title } from './data'
 import { useStore } from './store'
-import { Avatar, Icon, person, Poster, PosterLink, Stars } from './ui'
+import { candidates } from './vote'
+import { Avatar, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars } from './ui'
 
-const known = (ids: string[]) => ids.map(byId).filter((t): t is Title => !!t)
+const everyone = [ME, ...friends.map((f) => f.id)]
+const suggested = candidates(Object.fromEntries(friends.map((f) => [f.id, f.suggests]))).map(byId).filter((t): t is Title => !!t)
+
+function names(ids: string[]) {
+  const n = ids.map((id) => person(id).name)
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]
+}
 
 export function Home() {
   const s = useStore()
-  const fan = known(s.vote.winner ? [s.vote.winner] : ['whiplash', 'spirited-away', 'budapest'])
-  const waiting = titles.filter((t) => s.status[t.id] === 'pending')
+  const [focus, setFocus] = useState(suggested[0]!)
+  const winner = byId(s.vote.winner ?? '')
+  const t = winner ?? focus
+  const fans = friends.filter((f) => f.suggests.includes(t.id)).map((f) => f.id)
+  const waiting = titles.filter((x) => s.status[x.id] === 'pending')
   const fromFriends = s.group.filter((g) => g.by !== ME && !s.status[g.id])
-  const line = {
-    suggest: 'Amina, Kenji and Sara have picked theirs. Your turn.',
-    cut: 'Everyone has suggested. Cross one out.',
-    vote: 'The list is short enough. Vote.',
-    result: `Tonight it's ${byId(s.vote.winner ?? '')?.title ?? 'decided'}.`,
-  }[s.vote.step]
 
   return (
     <>
-      <h1 className="brand">WatchLater</h1>
-      <section className="tonight" aria-labelledby="tonight">
-        <div className={`fan fan-${fan.length}`} aria-hidden="true">{fan.map((t) => <Poster key={t.id} t={t} />)}</div>
-        <div className="tonight-text">
-          <h2 id="tonight">What are we watching tonight?</h2>
-          <p>{line}</p>
-          <Link className="btn main" to="/vote">{s.vote.step === 'result' ? 'See the result' : 'Join the vote'}</Link>
+      <Glow t={t} />
+      <section className="hero home-hero">
+        <Scene t={t} />
+        <header><span className="brand">WatchLater</span><Link to="/group" aria-label={groupName}><People ids={everyone} /></Link></header>
+        <div className="hero-text">
+          <h1>{winner ? `Tonight: ${winner.title}` : 'What are we watching tonight?'}</h1>
+          {!winner && (
+            <>
+              <p className="who" aria-live="polite"><People ids={fans} /><span>{names(fans)} {fans.length > 1 ? 'want' : 'wants'} <strong>{t.title}</strong></span></p>
+              <div className="strip" role="group" aria-label="Suggested for tonight">
+                {suggested.map((x) => <button key={x.id} aria-pressed={x.id === t.id} aria-label={x.title} onClick={() => setFocus(x)}><Poster t={x} bare /></button>)}
+              </div>
+            </>
+          )}
+          <Link className="btn main" to="/vote">{winner ? 'See the result' : s.vote.step === 'suggest' ? 'Join the vote' : 'Finish your vote'}</Link>
         </div>
       </section>
 
       <section>
         <h2>Your list</h2>
         {waiting.length ? (
-          <div className="row">{waiting.map((t) => <PosterLink key={t.id} t={t} />)}</div>
+          <div className="row">{waiting.map((x) => <PosterLink key={x.id} t={x} />)}</div>
         ) : (
           <p className="empty">Nothing waiting. <Link to="/search">Find something to watch</Link></p>
         )}
@@ -41,12 +53,9 @@ export function Home() {
 
       {fromFriends.length > 0 && (
         <section>
-          <h2>Your friends added</h2>
-          <div className="row">
-            {fromFriends.map((g) => {
-              const t = byId(g.id)
-              return t && <PosterLink key={g.id} t={t} note={<><Avatar id={g.by} /> {person(g.by).name}</>} />
-            })}
+          <h2>From your friends</h2>
+          <div className="row scenes">
+            {fromFriends.map((g) => { const x = byId(g.id); return x && <SceneLink key={g.id} t={x} by={g.by} /> })}
           </div>
         </section>
       )}
@@ -60,6 +69,7 @@ export function Search() {
   const found = titles.filter((t) => (kind === 'All' || t.kind === kind) && `${t.title} ${t.genres.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <>
+      <Glow t={found[0]} />
       <h1>Search</h1>
       <label className="field">
         <Icon name="search" />
@@ -86,12 +96,20 @@ export function TitlePage() {
   const inGroup = s.group.find((g) => g.id === t.id)
   return (
     <article className="title-page">
-      <div className="hero"><Poster t={t} bare />
+      <Glow t={t} />
+      <div className="hero title-hero">
+        <Scene t={t} />
         <button className="glass round" onClick={() => (window.history.state?.idx > 0 ? go(-1) : go('/'))} aria-label="Back"><Icon name="back" /></button>
       </div>
       <div className="sheet">
-        <h1>{t.title}</h1>
-        <p className="meta">{[t.year, t.kind, t.minutes && `${Math.floor(t.minutes / 60)} h ${t.minutes % 60} min`, ...t.genres].filter(Boolean).join(', ')}</p>
+        <div className="title-head">
+          <Poster t={t} bare />
+          <div>
+            <h1>{t.title}</h1>
+            <p className="meta">{[t.year, t.minutes ? `${Math.floor(t.minutes / 60)} h ${t.minutes % 60} min` : t.kind].join(', ')}</p>
+            <p className="meta">{t.genres.join(', ')}</p>
+          </div>
+        </div>
         <div className="actions">
           {status !== 'watched' && (
             <button className={status ? 'btn' : 'btn main'} onClick={() => s.setStatus(t.id, status ? null : 'pending')}>
@@ -107,7 +125,7 @@ export function TitlePage() {
         <Stars value={s.ratings[t.id] ?? 0} onRate={(n) => s.rate(t.id, n)} label={`Rate ${t.title}`} />
         <h2>{groupName}</h2>
         <div className="line">
-          <span>{inGroup ? `${inGroup.by === ME ? 'You' : person(inGroup.by).name} added this to the shared list.` : 'Not on the shared list yet.'}</span>
+          <span className="who">{inGroup && <Avatar id={inGroup.by} />}{inGroup ? `${inGroup.by === ME ? 'You' : person(inGroup.by).name} added this to the shared list.` : 'Not on the shared list yet.'}</span>
           {(!inGroup || inGroup.by === ME) && <button className="btn" onClick={() => s.toggleGroup(t.id)}>{inGroup ? 'Remove' : 'Share it'}</button>}
         </div>
       </div>
@@ -117,11 +135,21 @@ export function TitlePage() {
 
 export function Group() {
   const s = useStore()
+  const shared = s.group.map((g) => byId(g.id)).filter((t): t is Title => !!t)
+  const source = shared.length ? shared : titles
+  // Shift each row so the same poster never sits under itself.
+  const wall = Array.from({ length: 18 }, (_, i) => source[(i + Math.floor(i / 6) * 2) % source.length]!)
   return (
     <>
-      <h1>{groupName}</h1>
-      <div className="people">{[ME, ...friends.map((f) => f.id)].map((id) => <span key={id}><Avatar id={id} />{person(id).name}</span>)}</div>
-      <Link className="btn main wide" to="/vote">Choose tonight's movie</Link>
+      <Glow t={shared[0]} />
+      <section className="hero group-hero">
+        <div className="wall" aria-hidden="true"><div>{wall.map((t, i) => <Poster key={i} t={t} bare />)}</div></div>
+        <div className="hero-text">
+          <h1>{groupName}</h1>
+          <p className="who"><People ids={everyone} /><span>{names(everyone)}</span></p>
+          <Link className="btn main" to="/vote">Choose tonight's movie</Link>
+        </div>
+      </section>
       <h2>Shared list</h2>
       {s.group.length ? (
         <ul className="list">
@@ -130,7 +158,7 @@ export function Group() {
             return t && (
               <li key={g.id}><Link to={`/title/${t.id}`}>
                 <Poster t={t} bare />
-                <span><strong>{t.title}</strong><small>{t.year}, {t.genres.join(', ')}</small><small>{person(g.by).name} added this</small></span>
+                <span><strong>{t.title}</strong><small>{t.year}, {t.genres.join(', ')}</small><small className="who"><Avatar id={g.by} />{person(g.by).name} added this</small></span>
                 {s.status[t.id] === 'watched' && <span className="tag">Seen</span>}
               </Link></li>
             )
@@ -144,17 +172,20 @@ export function Group() {
 export function Me() {
   const s = useStore()
   const watched = titles.filter((t) => s.status[t.id] === 'watched')
+  const favourite = [...watched].sort((a, b) => (s.ratings[b.id] ?? 0) - (s.ratings[a.id] ?? 0))[0]
   return (
     <>
+      <Glow t={favourite} />
       <h1>You</h1>
       <h2>Watched</h2>
-      {watched.length ? <div className="grid">{watched.map((t) => <PosterLink key={t.id} t={t} note={s.ratings[t.id] ? `${s.ratings[t.id]} of 5 stars` : 'Not rated'} />)}</div> : <p className="empty">Titles you've seen will show up here.</p>}
+      {watched.length ? <div className="grid">{watched.map((t) => <PosterLink key={t.id} t={t} note={s.ratings[t.id] ? <span className="gold" role="img" aria-label={`${s.ratings[t.id]} of 5 stars`}>{'★'.repeat(s.ratings[t.id]!)}</span> : 'Not rated'} />)}</div> : <p className="empty">Titles you've seen will show up here.</p>}
       <h2>Look</h2>
       <div className="chips" role="group" aria-label="Colours">
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as phone', dark: 'Dark', light: 'Light' }[k]}</button>)}
       </div>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
       <p className="empty">This is a design preview with sample movies and friends. What you change is saved only in this browser.</p>
+      <p className="credit"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" />Posters and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </>
   )
 }
