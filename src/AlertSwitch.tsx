@@ -30,7 +30,7 @@ export function Alerts() {
     <>
       <h2>Alerts</h2>
       {canAlert
-        ? <label className="line switch"><span>Tell me when a friend suggests something<small>On this device, even when WatchLater is closed</small></span><input type="checkbox" role="switch" checked={!!on} disabled={busy} onChange={(e) => turn(e.target.checked)} /></label>
+        ? <label className="line switch"><span>Tell me about suggestions and friend requests<small>On this device, even when WatchLater is closed</small></span><input type="checkbox" role="switch" checked={!!on} disabled={busy} onChange={(e) => turn(e.target.checked)} /></label>
         : <p className="empty">This browser can't show alerts. On an iPhone or iPad, add WatchLater to your Home Screen and open it from there. {how}</p>}
       {problem && <p className="problem" role="alert">{problem}</p>}
     </>
