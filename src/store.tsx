@@ -8,6 +8,9 @@ export interface VoteState {
   ballot?: string
   winner?: string
   tied?: boolean
+  ballots?: Record<string, string>
+  /** When the group decided, as a timestamp. */
+  decided?: number
 }
 
 interface Saved {
