@@ -1,5 +1,4 @@
-import type { FaceName } from './Face'
-// What a title is, the sample titles shown before someone logs in, and the sample friends.
+// What a title is, the sample titles shown before someone logs in.
 
 export type Art = 'sun' | 'rings' | 'slabs' | 'door' | 'waves' | 'dots'
 
@@ -57,26 +56,4 @@ export function look(t: Title) {
   return { art: art!, colors: colors!, ink: ink! }
 }
 
-export interface Friend {
-  id: string
-  name: string
-  color: string
-  face: FaceName
-}
-
 export const ME = 'me'
-
-export const friends: Friend[] = [
-  { id: 'faith', name: 'Faith', color: '#e58f7b', face: 'curls' },
-  { id: 'ayman', name: 'Ayman', color: '#7ca6c7', face: 'headphones' },
-  { id: 'ndaba', name: 'Ndaba', color: '#9cc29a', face: 'hat' },
-  { id: 'salah', name: 'Salah', color: '#b9a5dc', face: 'moon' },
-]
-
-/** What the sample friends suggest: five movies between them, all different from the round before. */
-export function picksFor(round: number, pool: Title[] = titles): Record<string, string[]> {
-  const [a, b, c, d, e] = Array.from({ length: 5 }, (_, i) => pool[(round * 5 + i + 2) % pool.length]!.id) as [string, string, string, string, string]
-  return { faith: [a, b], ayman: [c, d], ndaba: [e, a], salah: [c, e] }
-}
-
-export const groupName = 'Friday film club'

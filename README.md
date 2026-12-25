@@ -4,7 +4,7 @@ Keep a list of movies and series, share it with friends, and vote on what to wat
 
 **Try it:** https://ramadhanadam.github.io/watchlater-app/
 
-This is an early version. Without an account you see 12 sample titles and a sample film club, and your list stays in your browser.
+This is an early version. Without an account you see 12 sample titles, and your list stays in your browser.
 
 ## Friends
 

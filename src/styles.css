@@ -234,7 +234,6 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 
 .club { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem 0 0.5rem; border-radius: 1.375rem; color: var(--text); font-size: calc(0.875rem * var(--type)); font-weight: 600; text-decoration: none; }
 .club .avatar { width: 1.5rem; height: 1.5rem; box-shadow: none; }
-.brought { position: absolute !important; top: max(1rem, env(safe-area-inset-top)); right: 1rem; display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1rem 0 0.625rem; border-radius: 1.375rem; font-size: calc(0.875rem * var(--type)); font-weight: 600; }
 .brings h2 { display: flex; align-items: center; gap: 0.5rem; }
 .brings .poster-link:nth-child(odd) .poster { rotate: -2deg; }
 .brings .poster-link:nth-child(even) .poster { rotate: 2deg; }

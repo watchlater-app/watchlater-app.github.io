@@ -9,10 +9,9 @@ import { Join, Login, Welcome } from './Door'
 import { GroupsProvider, recent, useGroups } from './groups'
 import { afterDoor, Invite, NewGroup, PastNight, RealGroup } from './GroupPages'
 import { NightPage } from './NightPage'
-import { Home, Me, SampleGroup, SampleHome, Search, TitlePage } from './pages'
+import { Home, Me, NoGroup, Search, TitlePage } from './pages'
 import { StoreProvider, useStore } from './store'
 import { Icon } from './ui'
-import { SampleVote } from './VotePage'
 
 const nav = [['/', 'home', 'Home'], ['/search', 'search', 'Search'], ['/group', 'group', 'Group'], ['/me', 'me', 'You']] as const
 
@@ -20,9 +19,9 @@ function App() {
   const { pathname } = useLocation()
   const { ready, me, guest } = useAuth()
   const { group } = useGroups()
-  const { vote, trouble, loading, reload } = useStore()
+  const { trouble, loading, reload } = useStore()
   // The bottom bar makes room for the vote button.
-  const voting = pathname === '/vote' && (me ? !!group?.tonight || !recent(group?.past[0]) : vote.step !== 'result')
+  const voting = pathname === '/vote' && (!!group?.tonight || !recent(group?.past[0]))
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
@@ -43,13 +42,13 @@ function App() {
     <>
       <main>
         <Routes>
-          <Route path="/" element={me ? <Home /> : <SampleHome />} />
+          <Route path="/" element={<Home />} />
           <Route path="/search" element={<Search />} />
-          <Route path="/group" element={me ? <RealGroup /> : <SampleGroup />} />
+          <Route path="/group" element={me ? <RealGroup /> : <NoGroup />} />
           {me && <Route path="/group/new" element={<NewGroup />} />}
           {me && <Route path="/night/:id" element={<PastNight />} />}
           {me && <Route path="/invite/:code" element={<Invite />} />}
-          <Route path="/vote" element={me ? <NightPage /> : <SampleVote />} />
+          {me && <Route path="/vote" element={<NightPage />} />}
           <Route path="/me" element={<Me />} />
           <Route path="/title/:id" element={<TitlePage />} />
           {/* Logging in lands here first, so an invite someone opened is not forgotten. */}

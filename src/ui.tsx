@@ -1,7 +1,7 @@
 import type { ReactNode, SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { seatColors, useAuth, type Profile } from './auth'
-import { friends, image, look, ME, type Art, type Title } from './data'
+import { image, look, ME, type Art, type Title } from './data'
 import { Face, type FaceName } from './Face'
 
 const paths: Record<string, string> = {
@@ -104,7 +104,7 @@ export function SceneLink({ t, by }: { t: Title; by: string }) {
   )
 }
 
-const met = new Map<string, { name: string; color: string; face?: FaceName }>(friends.map((f) => [f.id, f]))
+const met = new Map<string, { name: string; color: string; face?: FaceName }>()
 /** Remembers people from your groups, so any page can show their name and character. */
 export function meet(people: (Profile & { id: string })[]) {
   for (const p of people) met.set(p.id, { ...p, color: seatColors[p.color] })

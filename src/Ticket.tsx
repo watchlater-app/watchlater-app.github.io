@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
-import { byId, friends, groupName, ME, type Title } from './data'
-import { useStore, type VoteState } from './store'
+import type { Title } from './data'
 import { Avatar, facts, person, Poster } from './ui'
 
 interface Props { t: Title; group: string; decided?: number; people: { id: string; part: string }[]; fresh?: boolean }
@@ -26,17 +25,4 @@ export function Ticket({ t, group, decided, people, fresh = false }: Props) {
       </ul>
     </div>
   )
-}
-
-/** The ticket of the sample film club. */
-export function SampleTicket({ t, vote, fresh }: { t: Title; vote: VoteState; fresh?: boolean }) {
-  const { picks } = useStore()
-  const part = (id: string) => {
-    const suggested = id === ME ? vote.suggested : picks[id] ?? []
-    if (suggested.includes(t.id)) return 'Suggested'
-    const ballot = vote.ballots?.[id]
-    if (ballot === t.id) return 'Voted for it'
-    return ballot ? `Voted for ${byId(ballot)?.title}` : ''
-  }
-  return <Ticket t={t} group={groupName} decided={vote.decided} fresh={fresh} people={[ME, ...friends.map((f) => f.id)].map((id) => ({ id, part: part(id) }))} />
 }
