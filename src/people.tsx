@@ -1,0 +1,142 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useAuth, type Profile } from './auth'
+import { remember, type Title } from './data'
+import { readLast, saveLast } from './last'
+import { useStore } from './store'
+import { supabase } from './supabase'
+import { meet } from './ui'
+
+export interface Person extends Profile { id: string }
+/** A movie one friend suggested to another. The sender never sees a "no": to them it stays new. */
+export interface Tip { title: Title; note: string; answer: 'new' | 'added' | 'seen' | 'watched'; who: Person }
+export interface Circle { code: string; friends: Person[]; requests: Person[]; received: Tip[]; sent: Tip[] }
+type Row = Omit<Tip, 'who'> & { from?: Person; to?: Person }
+
+const problems: Record<string, string> = {
+  not_friends: "You're not friends any more, so this can't be sent.",
+  too_many_today: "That's 50 suggestions today. Send more tomorrow.",
+  list_full: 'Your list is full. Remove something first.',
+}
+async function call<T = void>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.rpc(name, args)
+  // Someone may have answered on another device already, and then there is nothing left to do.
+  if (error && error.message !== 'no_tip') throw new Error(problems[error.message] ?? "That didn't go through. Check your internet and try again.")
+  return data as T
+}
+
+async function fetchCircle(id: string): Promise<Circle> {
+  const [people, links, tips] = await Promise.all([
+    supabase.from('profiles').select('id, name, color, face, code').order('name'),
+    supabase.from('friendships').select('from_id, to_id, accepted'),
+    call<{ received: Row[]; sent: Row[] }>('my_tips'),
+  ])
+  if (people.error || links.error) throw new Error()
+  const accepted = new Set(links.data.filter((l) => l.accepted).map((l) => (l.from_id === id ? l.to_id : l.from_id)))
+  const asking = new Set(links.data.filter((l) => !l.accepted && l.to_id === id).map((l) => l.from_id))
+  const tip = ({ title, note, answer, from, to }: Row): Tip => ({ title, note, answer, who: (from ?? to)! })
+  return {
+    code: people.data.find((p) => p.id === id)?.code ?? '',
+    friends: people.data.filter((p) => accepted.has(p.id)),
+    requests: people.data.filter((p) => asking.has(p.id)),
+    received: tips.received.map(tip),
+    sent: tips.sent.map(tip),
+  }
+}
+
+/** Makes the names, characters and movies known to the rest of the app. */
+function introduce(c: Circle) {
+  meet([...c.friends, ...c.requests, ...[...c.received, ...c.sent].map((x) => x.who)])
+  remember([...c.received, ...c.sent].map((x) => x.title))
+}
+
+/** Suggestions for the same movie belong on one card, newest first. */
+export function cards(tips: Tip[]): { title: Title; tips: Tip[] }[] {
+  const all = new Map<string, Tip[]>()
+  for (const x of tips) all.set(x.title.id, [...all.get(x.title.id) ?? [], x])
+  return [...all.values()].map((tips) => ({ title: tips[0]!.title, tips }))
+}
+
+function usePeopleValue() {
+  const { id } = useAuth()
+  const { reload: reloadList } = useStore()
+  const [state, setState] = useState<{ owner: string; circle: Circle }>()
+  const [failed, setFailed] = useState(false)
+  const latest = useRef(0)
+
+  const reload = useCallback(async () => {
+    // An older answer must not replace a newer one.
+    const turn = ++latest.current
+    if (!id) return
+    try {
+      const circle = await fetchCircle(id)
+      if (turn !== latest.current) return
+      introduce(circle)
+      setState((old) => (old?.owner === id && JSON.stringify(old.circle) === JSON.stringify(circle) ? old : { owner: id, circle }))
+      setFailed(false)
+    } catch {
+      if (turn === latest.current) setFailed(true)
+    }
+  }, [id])
+
+  useEffect(() => {
+    reload()
+    // Friends act on their own devices, so look again now and then.
+    const look = () => { if (!document.hidden) reload() }
+    const timer = setInterval(look, 60_000)
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', look) }
+  }, [reload])
+
+  // Until the newest version arrives, what this person saw last time stands in.
+  const last = useMemo(() => {
+    const circle = id ? readLast('circle', id) : undefined
+    if (circle) introduce(circle)
+    return circle
+  }, [id])
+  const fresh = id && state?.owner === id ? state.circle : undefined
+  useEffect(() => { if (id && fresh) saveLast('circle', id, fresh) }, [id, fresh])
+  const circle = fresh ?? last
+
+  return useMemo(() => ({
+    circle,
+    waiting: circle?.received.filter((x) => x.answer === 'new') ?? [],
+    failed,
+    reload,
+    suggest: async (friend: string, t: Title, why: string) => { await call('send_tip', { friend, t, why }); await reload() },
+    takeBack: async (friend: string, wanted: string) => { await call('take_back_tip', { friend, wanted }); await reload() },
+    answer: async (wanted: string, reply: 'added' | 'seen' | 'no') => { await call('answer_tip', { wanted, reply }); await Promise.all([reload(), reply !== 'no' && reloadList()]) },
+  }), [circle, failed, reload, reloadList])
+}
+
+const People = createContext<ReturnType<typeof usePeopleValue> | null>(null)
+
+export function PeopleProvider({ children }: { children: ReactNode }) {
+  return <People.Provider value={usePeopleValue()}>{children}</People.Provider>
+}
+
+export function usePeople() {
+  const p = useContext(People)
+  if (!p) throw new Error('usePeople needs PeopleProvider')
+  return p
+}
+
+/** Runs one thing at a time and keeps the words to show if it fails. */
+export function useOnce() {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const run = async (what: () => Promise<unknown>) => {
+    if (busy) return false
+    setBusy(true)
+    setProblem('')
+    try {
+      await what()
+      return true
+    } catch (e) {
+      setProblem((e as Error).message)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { run, busy, problem }
+}

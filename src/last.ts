@@ -1,10 +1,13 @@
 import type { GroupCard, GroupState } from './groups'
 import type { List } from './list'
+import type { Circle } from './people'
 
 /** What someone saw last time on this device. It shows at once, while the newest version loads. */
 interface Last {
   list: List
   groups: { groups: GroupCard[]; group?: GroupState }
+  /** Friends, requests and suggestions. */
+  circle: Circle
 }
 
 // Change the number when the shape of the data changes, so an old copy is never read.
@@ -32,5 +35,5 @@ export function saveLast<K extends keyof Last>(what: K, owner: string, data: Las
 
 /** For logging out, so the next person on this device sees nothing. */
 export function forgetLast() {
-  for (const what of ['list', 'groups'] as const) localStorage.removeItem(key(what))
+  for (const what of ['list', 'groups', 'circle'] as const) localStorage.removeItem(key(what))
 }
