@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Friends } from './Friends'
 import { byId, image, isReal, ME, titles, type Title } from './data'
 import type { Status } from './list'
@@ -12,10 +12,10 @@ import { listNames } from './nightRules'
 import { AlertOffer } from './AlertSwitch'
 import { Install } from './Install'
 import { cards, useOnce, usePeople } from './people'
-import { FromFriends, Postcard, Suggest } from './Postcard'
+import { FromFriends, Postcard, Suggest, Undo, type Answered } from './Postcard'
 import { aboutTitle, findTitles, popularTitles, roomTitles, type More } from './tmdb'
 import { WatchFirst, WhereToWatch } from './WhereToWatch'
-import { Avatar, calm, facts, Glow, Icon, Poster, PosterLink, Scene, Shelf, Stars } from './ui'
+import { Avatar, Back, calm, facts, Glow, Icon, Poster, PosterLink, Scene, Shelf, Stars } from './ui'
 
 /** Moves on by itself until someone picks a poster. */
 function useTurning(items: Title[], hold: boolean) {
@@ -35,7 +35,7 @@ export function Home() {
   const s = useStore()
   const { id } = useAuth()
   const { circle, waiting } = usePeople()
-  const [said, setSaid] = useState('')
+  const [answered, setAnswered] = useState<Answered>()
   const gifts = cards(waiting)
   const givers = [...new Map(waiting.map((x) => [x.who.id, x.who.name])).values()]
   const items = (s.pool ?? titles).map((_, i, all) => all[(i + s.round * 5) % all.length]!).slice(0, 5)
@@ -53,13 +53,13 @@ export function Home() {
         {gifts.length > 0 ? (
           <div className="hero-text">
             <h1>{givers.length < 3 ? listNames(givers) : 'Your friends'} picked {gifts.length === 1 ? 'this' : 'these'} for you</h1>
-            <div className={`post ${gifts.length > 1 ? 'several' : ''}`}>{gifts.slice(0, SOME).map((x) => <Postcard key={x.title.id} {...x} onDone={setSaid} />)}</div>
-            {gifts.length > SOME && <p className="empty">And {gifts.length - SOME} more after these.</p>}
+            <div className={`post ${gifts.length > 1 ? 'several' : ''}`}>{gifts.slice(0, SOME).map((x) => <Postcard key={x.title.id} {...x} onDone={setAnswered} />)}</div>
+            {gifts.length > SOME && <Link className="btn stats-link" to="/notifications">See all {gifts.length}</Link>}
           </div>
         ) : (
           <div className="hero-text">
             <h1>What are you watching next?</h1>
-            <Table className={deal ? 'deal' : ''} items={items} chosen={shown ? [shown.id] : []} by={() => []} onPick={pick} label={id ? 'Popular this week' : 'Some movies to look at'} />
+            <Table className={deal ? 'deal' : ''} items={items} chosen={shown ? [shown.id] : []} by={() => []} onPick={pick} label={s.pool ? 'Popular this week' : 'Some movies to look at'} />
             {shown && <p className="who" aria-live={touched ? 'polite' : 'off'}><span>{s.pool ? 'Popular this week: ' : ''}<Link to={`/title/${shown.id}`}>{shown.title}</Link></span></p>}
             {!id ? <Link className="btn main wide" to="/join">Suggest movies to friends</Link>
               : circle && !circle.friends.length ? <Link className="btn main wide" to="/friends">Add a friend</Link>
@@ -67,7 +67,7 @@ export function Home() {
           </div>
         )}
       </section>
-      <p className="said home-said" role="status">{said}</p>
+      <Undo answered={answered} onDone={setAnswered} />
       {id && <AlertOffer />}
 
       <section>
@@ -85,7 +85,7 @@ export function Home() {
 /** How many posters a row shows before "See all". */
 const FEW = 12
 /** How many postcards Home shows at once. */
-const SOME = 6
+const SOME = 2
 
 interface Found { key: string; titles: Title[]; failed?: string }
 
@@ -191,7 +191,6 @@ export function TitlePage() {
   const { run, busy, problem } = useOnce()
   const [suggesting, setSuggesting] = useState(false)
   const [sent, setSent] = useState('')
-  const go = useNavigate()
   // A title saved before it had a poster or a date gets them now.
   const saved = t && s.items[t.id]
   const newer = !waiting && !s.loading && !!t && !!saved && isReal(t.id) && !!more && (['title', 'poster', 'scene', 'year', 'overview'] as const).some((k) => t[k] !== saved.title[k])
@@ -205,7 +204,8 @@ export function TitlePage() {
   const status = item?.status
   // Adding or watching a movie a friend suggested also answers them.
   const asked = gifts.some((x) => x.title.id === t.id)
-  const set = (next: Status | null) => { if (asked && next) run(() => answer(t.id, next === 'watched' ? 'seen' : 'added')); else s.setStatus(t, next) }
+  // Taking back "Watched" is not an answer.
+  const set = (next: Status | null) => { if (asked && next && (next === 'watched' || !status)) run(() => answer(t.id, next === 'watched' ? 'seen' : 'added')); else s.setStatus(t, next) }
   // One after the other, so the answer can't overtake the stars.
   const rate = (n: number) => { if (s.loading) return; if (asked) run(async () => { await answer(t.id, 'seen'); s.rate(t, n) }); else s.rate(t, n) }
   return (
@@ -213,7 +213,7 @@ export function TitlePage() {
       <Glow t={t} />
       <div className="hero title-hero">
         <Scene t={t} />
-        <button className="glass round" onClick={() => (window.history.state?.idx > 0 ? go(-1) : go('/'))} aria-label="Back"><Icon name="back" /></button>
+        <Back to="/" />
       </div>
       <div className="sheet">
         <div className="title-head">
@@ -226,16 +226,16 @@ export function TitlePage() {
           </div>
         </div>
         {id && isReal(t.id) && <WatchFirst id={t.id} title={t.title} released={more?.released} ready={!waiting} trailer={more?.trailer} />}
-        <div className="actions">
+        <div className="actions even">
           {status !== 'watched' && (
             <button className="btn" disabled={s.loading || busy} onClick={() => set(status ? null : 'pending')}>
-              <Icon name={status ? 'check' : 'plus'} />{status ? 'On your list' : 'Add to list'}
+              <Icon name={status ? 'check' : 'plus'} />{status ? 'On your list' : 'Add to my list'}
             </button>
           )}
           <button className={status === 'watched' ? 'btn main' : 'btn'} aria-pressed={status === 'watched'} disabled={s.loading || busy} onClick={() => set(status === 'watched' ? 'pending' : 'watched')}>
-            <Icon name={status === 'watched' ? 'check' : 'eye'} />{status === 'watched' ? 'Watched' : 'Mark as watched'}
+            <Icon name={status === 'watched' ? 'check' : 'eye'} />{status === 'watched' ? 'Watched' : 'Seen it'}
           </button>
-          {isReal(t.id) && (id ? <button className="btn" aria-expanded={suggesting} onClick={() => { setSuggesting(!suggesting); setSent('') }}><Icon name="send" />Suggest to a friend</button> : <Link className="btn" to="/join"><Icon name="send" />Suggest to a friend</Link>)}
+          {isReal(t.id) && (id ? <button className="btn all" aria-expanded={suggesting} onClick={() => { setSuggesting(!suggesting); setSent('') }}><Icon name="send" />Suggest to a friend</button> : <Link className="btn all" to="/join"><Icon name="send" />Suggest to a friend</Link>)}
         </div>
         {problem && <p className="problem" role="alert">{problem}</p>}
         <p className="said" role="status">{sent}</p>
@@ -272,7 +272,7 @@ function Cast({ people }: { people: More['cast'] }) {
 /** The Friends page. Without an account it says what friends are for. */
 export function FriendsPage() {
   const { id } = useAuth()
-  if (id) return <Friends id={id} />
+  if (id) return <Friends />
   return (
     <>
       <h1>Friends</h1>
@@ -308,7 +308,7 @@ function TextSize() {
 
 export function Me() {
   const s = useStore()
-  const { id, me, email, logOut } = useAuth()
+  const { id, me, email, logOut, known } = useAuth()
   const stars = (t: Title) => s.items[t.id]?.rating ?? 0
   const favourite = [...s.watched].sort((a, b) => stars(b) - stars(a))[0]
   return (
@@ -329,7 +329,7 @@ export function Me() {
           </div>
         ) : <p className="empty">{s.blank ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
       </section>
-      {id && me && <section><h2>Your account</h2><AccountSettings me={me} /></section>}
+      {id && me && <section><h2>Your account</h2><AccountSettings key={String(known)} me={me} /></section>}
       <h2>Look</h2>
       <div className="chips" role="group" aria-label="Colours">
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as device', dark: 'Dark', light: 'Light' }[k]}</button>)}

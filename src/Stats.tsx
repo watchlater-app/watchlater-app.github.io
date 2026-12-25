@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { remember, type Title } from './data'
 import { useOnce, usePeople } from './people'
 import { supabase } from './supabase'
-import { Fan, Glow, Scene } from './ui'
+import { Back, Fan, Glow, Scene } from './ui'
 
 interface Numbers { open: boolean; movies: number; series: number; top: { title: Title; rating: number }[] }
 const count = (n: number, one: string, more: string) => <span><strong>{n.toLocaleString('en')}</strong>{n === 1 ? one : more}</span>
@@ -40,10 +40,11 @@ export function StatsPage({ me }: { me: string }) {
       <Glow t={front} />
       <section className={`hero stats-hero ${front ? '' : 'bare'}`}>
         {front && <Scene t={front} />}
+        <Back to={mine ? '/me' : `/friends/${id}`} />
         <div className="hero-text">
           <h1>{mine ? 'Your stats' : `${name}'s stats`}</h1>
           {stats && <p className="numbers">{count(stats.movies, 'movie watched', 'movies watched')}{count(stats.series, 'series watched', 'series watched')}</p>}
-          {!!stats?.top.length && <Fan items={stats.top.map((x) => x.title)} />}
+          {stats && stats.top.length > 2 && <Fan items={stats.top.map((x) => x.title)} />}
         </div>
       </section>
       {failed && <p className="problem">Couldn't load this. <button className="quiet inline" onClick={load}>Try again</button></p>}

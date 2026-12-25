@@ -33,7 +33,7 @@ export function Install() {
         <dl>
           <dt>iPhone or iPad</dt><dd>Open this page in Safari. Press Share, then Add to Home Screen.</dd>
           <dt>Android</dt><dd>Open this page in Chrome. Press the three dots, then Add to Home screen.</dd>
-          <dt>Windows</dt><dd>In Edge, press the three dots, then Apps, then Install this site as an app.</dd>
+          <dt>Windows</dt><dd>In Chrome, press the three dots, then Cast, save and share, then Install page as app. In Edge, press the three dots, then Apps, then Install this site as an app.</dd>
           <dt>Mac</dt><dd>In Safari, choose File at the top of the screen, then Add to Dock.</dd>
         </dl>
       )}

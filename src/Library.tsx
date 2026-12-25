@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import type { Title } from './data'
 import { useStore } from './store'
-import { Glow, Icon, PosterLink, Scene } from './ui'
+import { Back, Glow, Icon, PosterLink, Scene } from './ui'
 
 const PAGE = 60
 type Sort = 'newest' | 'title' | 'stars'
@@ -62,6 +62,7 @@ export function Library() {
       <Glow t={front} />
       <section className={`hero list-hero ${front ? '' : 'bare'}`}>
         {front && <Scene t={front} />}
+        <Back to="/" />
         <div className="hero-text">
           <h1>{watched ? 'Watched' : 'To watch'}</h1>
           {all.length > 0 && <p className="numbers"><span><strong>{all.length.toLocaleString('en')}</strong>{all.length === 1 ? 'title' : 'titles'}{watched && best > 0 && `, ${best.toLocaleString('en')} with five stars`}</span></p>}
@@ -84,7 +85,7 @@ export function Library() {
           {found.slice(0, shown).map((t) => <PosterLink key={t.id} t={t} big={mixed && stars(t) === 5} note={<span><b className="two-lines">{t.title}</b>{stars(t) > 0 && <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span>}</span>} />)}
         </div>
       ) : (
-        <p className="empty">{s.blank ? 'Loading your list…' : all.length ? 'Nothing here matches that.' : watched ? "Mark something as watched and it's kept here." : <>Nothing waiting. <Link to="/search">Find something to watch</Link></>}</p>
+        <p className="empty">{s.blank ? 'Loading your list…' : all.length ? 'Nothing here matches that.' : watched ? "Press Seen it on a title and it's kept here." : <>Nothing waiting. <Link to="/search">Find something to watch</Link></>}</p>
       )}
       <div ref={end} />
     </>

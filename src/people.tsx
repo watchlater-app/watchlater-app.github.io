@@ -10,12 +10,21 @@ import { meet } from './ui'
 export interface Person extends Profile { id: string; stats_open?: boolean }
 /** A movie one friend suggested to another. The sender never sees a "no": to them it stays new. */
 export interface Tip { title: Title; note: string; answer: 'new' | 'added' | 'seen' | 'watched'; who: Person }
-export interface Circle { code: string; friends: Person[]; requests: Person[]; /** People who haven't answered your request. */ asked?: Person[]; received: Tip[]; sent: Tip[] }
+export interface Circle { code: string; friends: Person[]; requests: Person[]; /** People who haven't answered your request. */ asked?: Person[]; /** Who said yes to you in the last month. */ joined?: string[]; received: Tip[]; sent: Tip[] }
+/** Something a friend did that needs no answer. */
+export interface News { key: string; who: Person; title?: Title; what: 'friend' | 'added' | 'seen' | 'watched' }
+export function newsOf({ friends, joined = [], sent }: Pick<Circle, 'friends' | 'joined' | 'sent'>): News[] {
+  return [
+    ...friends.filter((p) => joined.includes(p.id)).map((who) => ({ key: `friend ${who.id}`, who, what: 'friend' as const })),
+    ...sent.flatMap(({ answer, who, title }) => (answer === 'new' ? [] : [{ key: `${answer} ${title.id} ${who.id}`, who, title, what: answer }])),
+  ]
+}
 type Row = Omit<Tip, 'who'> & { from?: Person; to?: Person }
 
 const problems: Record<string, string> = {
   not_friends: "You're not friends any more, so this can't be sent.",
   too_many_today: "That's 50 suggestions today. Send more tomorrow.",
+  too_late: "It's too late to undo that here. You can still change it on the title's page.",
   list_full: 'Your list is full. Remove something first.',
 }
 async function call<T = void>(name: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -28,7 +37,7 @@ async function call<T = void>(name: string, args: Record<string, unknown> = {}):
 async function fetchCircle(id: string): Promise<Circle> {
   const [people, links, tips, asked] = await Promise.all([
     supabase.from('profiles').select('id, name, color, face, code, stats_open').order('name'),
-    supabase.from('friendships').select('from_id, to_id, accepted'),
+    supabase.from('friendships').select('from_id, to_id, accepted, created_at'),
     call<{ received: Row[]; sent: Row[] }>('my_tips'),
     call<Person[]>('my_requests'),
   ])
@@ -41,6 +50,7 @@ async function fetchCircle(id: string): Promise<Circle> {
     friends: people.data.filter((p) => accepted.has(p.id)),
     requests: people.data.filter((p) => asking.has(p.id)),
     asked,
+    joined: links.data.filter((l) => l.accepted && l.from_id === id && Date.now() - Date.parse(l.created_at) < 30 * 86_400_000).map((l) => l.to_id),
     received: tips.received.map(tip),
     sent: tips.sent.map(tip),
   }
@@ -83,6 +93,17 @@ function usePeopleValue() {
 
   useEffect(() => { if (id) keepAlerts().catch(() => {}) }, [id])
 
+  // An alert came in, or someone pressed one.
+  useEffect(() => {
+    if (!id || !('serviceWorker' in navigator)) return
+    const hear = ({ data }: MessageEvent) => {
+      if (/^#\/[\w/-]*$/.test(data?.open)) window.location.hash = data.open
+      reload()
+    }
+    navigator.serviceWorker.addEventListener('message', hear)
+    return () => navigator.serviceWorker.removeEventListener('message', hear)
+  }, [id, reload])
+
   useEffect(() => {
     reload()
     // Friends act on their own devices, so look again now and then.
@@ -102,15 +123,44 @@ function usePeopleValue() {
   useEffect(() => { if (id && fresh) saveLast('circle', id, fresh) }, [id, fresh])
   const circle = fresh ?? last
 
+  // What came in, and what they have already looked at on this device.
+  const waiting = useMemo(() => circle?.received.filter((x) => x.answer === 'new') ?? [], [circle])
+  const news = useMemo(() => (circle ? newsOf(circle) : []), [circle])
+  const keys = useMemo(() => [...waiting.map((x) => `tip ${x.title.id} ${x.who.id}`), ...(circle?.requests ?? []).map((p) => `asks ${p.id}`), ...news.map((x) => x.key)], [circle, waiting, news])
+  const [looked, setLooked] = useState<{ owner: string; keys: string[] }>()
+  const seen = useMemo(() => (looked && looked.owner === id ? looked.keys : id ? readLast('news', id) : undefined), [id, looked])
+  const look = useCallback((all: string[]) => { if (id) { saveLast('news', id, all); setLooked({ owner: id, keys: all }) } }, [id])
+  // On a new device old news is not new. What waits for an answer is.
+  useEffect(() => { if (fresh && !seen) look(news.map((x) => x.key)) }, [fresh, seen, news, look])
+  const unseen = useMemo(() => (seen ? keys.filter((k) => !seen.includes(k)) : []), [keys, seen])
+  const markSeen = useCallback(() => look(keys), [look, keys])
+  // The number on the icon of the installed app.
+  useEffect(() => { (unseen.length ? navigator.setAppBadge?.(unseen.length) : navigator.clearAppBadge?.())?.catch(() => {}) }, [unseen.length])
+
   return useMemo(() => ({
     circle,
-    waiting: circle?.received.filter((x) => x.answer === 'new') ?? [],
+    waiting,
+    news,
+    unseen,
+    markSeen,
     failed,
     reload,
     suggest: async (friend: string, t: Title, why: string) => { await call('send_tip', { friend, t, why }); alertFriend(friend, t.id); await reload() },
     takeBack: async (friend: string, wanted: string) => { await call('take_back_tip', { friend, wanted }); await reload() },
     answer: async (wanted: string, reply: 'added' | 'seen' | 'no') => { await call('answer_tip', { wanted, reply }); await Promise.all([reload(), reply !== 'no' && reloadList()]) },
-  }), [circle, failed, reload, reloadList])
+    undoAnswer: async (wanted: string) => { await call('undo_answer', { wanted }); await reload() },
+    accept: async (p: Person) => {
+      const { error } = await supabase.from('friendships').update({ accepted: true }).eq('from_id', p.id).eq('to_id', id!)
+      if (error) throw new Error("That didn't go through. Try again.")
+      await reload()
+    },
+    /** Removes a friend, declines a request or takes one back. */
+    endFriend: async (p: Person) => {
+      const { error } = await supabase.from('friendships').delete().or(`and(from_id.eq.${p.id},to_id.eq.${id}),and(from_id.eq.${id},to_id.eq.${p.id})`)
+      if (error) throw new Error("That didn't go through. Try again.")
+      await reload()
+    },
+  }), [id, circle, waiting, news, unseen, markSeen, failed, reload, reloadList])
 }
 
 const People = createContext<ReturnType<typeof usePeopleValue> | null>(null)

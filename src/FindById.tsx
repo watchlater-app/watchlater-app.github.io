@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { alertRequest } from './alerts'
 import { seatColors, type Profile } from './auth'
 import { Face } from './Face'
 import { readId } from './ids'
@@ -47,6 +48,7 @@ export function FindById({ onChange }: { onChange: () => void }) {
     setBusy(false)
     if (error || (data !== 'asked' && data !== 'friends')) return setSaid("That didn't go through. Try again.")
     setSaid(data === 'friends' ? `You and ${who.name} are friends now.` : `Request sent. You'll be friends once ${who.name} accepts.`)
+    if (data === 'asked') alertRequest(code)
     setTyped('')
     setFound(undefined)
     onChange()

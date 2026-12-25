@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { seatColors, useAuth, type Profile } from './auth'
 import { image, look, ME, type Art, type Title } from './data'
 import { Face, type FaceName } from './Face'
@@ -12,8 +12,10 @@ const paths: Record<string, string> = {
   back: 'M15 5l-7 7 7 7',
   plus: 'M12 5v14M5 12h14',
   eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400z',
+  screen: 'M4 5.500h16v11H4zM9 20h6',
   play: 'M8 5.500v13l10.500-6.500z',
   check: 'M5 12.500l4.500 4.500L19 7.500',
+  bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4',
   send: 'M20 4L3.500 10.500l6.500 3 3 6.500zM20 4L10 13.500',
 }
 
@@ -95,6 +97,12 @@ export function PosterLink({ t, note, big }: { t: Title; note?: ReactNode; big?:
       {note && <span className="poster-note">{note}</span>}
     </Link>
   )
+}
+
+/** Goes back to where they came from, or to a sensible page if they came straight here. */
+export function Back({ to }: { to: string }) {
+  const go = useNavigate()
+  return <button className="glass round" onClick={() => (window.history.state?.idx > 0 ? go(-1) : go(to))} aria-label="Back"><Icon name="back" /></button>
 }
 
 /** A few posters held like cards, the best one in front. */

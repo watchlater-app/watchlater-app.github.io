@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { Title } from './data'
 import { listNames } from './nightRules'
+import type { Item } from './list'
 import { cards, useOnce, usePeople, type Tip } from './people'
+import { useStore } from './store'
 import { Avatar, facts, Icon, Poster } from './ui'
 
 const senders = (tips: Tip[]) => listNames(tips.map((x) => x.who.name))
@@ -18,10 +20,11 @@ function Notes({ tips }: { tips: Tip[] }) {
 }
 
 /** A movie from a friend: the poster is the gift, the note is why, and their character is the stamp. */
-export function Postcard({ title: t, tips, onDone }: ReturnType<typeof cards>[number] & { onDone: (said: string) => void }) {
+export function Postcard({ title: t, tips, onDone }: ReturnType<typeof cards>[number] & { onDone: (x: Answered) => void }) {
   const { answer } = usePeople()
+  const mine = useStore().items[t.id]
   const { run, busy, problem } = useOnce()
-  const reply = async (what: 'added' | 'seen' | 'no', said: string) => { if (await run(() => answer(t.id, what))) onDone(said) }
+  const reply = async (what: 'added' | 'seen' | 'no', said: string) => { if (await run(() => answer(t.id, what))) onDone({ said, t, before: mine }) }
   return (
     <article className="postcard glass">
       <Link to={`/title/${t.id}`} aria-label={`About ${t.title}`}><Poster t={t} bare /></Link>
@@ -29,9 +32,10 @@ export function Postcard({ title: t, tips, onDone }: ReturnType<typeof cards>[nu
         <h2><Link to={`/title/${t.id}`}>{t.title}</Link></h2>
         <p className="meta">{facts(t)}</p>
         <Notes tips={tips} />
+        {mine && <p className="already">{mine.status === 'watched' ? 'You already watched this.' : 'Already on your list.'}</p>}
         <div className="actions">
-          <button className="btn main" disabled={busy} onClick={() => reply('added', `${t.title} is on your list.`)}>Add to my list</button>
-          <button className="btn" disabled={busy} onClick={() => reply('seen', `${t.title} is marked as watched.`)}>Seen it</button>
+          {mine?.status !== 'watched' && <button className="btn main" disabled={busy} onClick={() => reply('added', `${t.title} is on your list.`)}>{mine ? 'Keep it' : 'Add to my list'}</button>}
+          <button className={mine?.status === 'watched' ? 'btn main' : 'btn'} disabled={busy} onClick={() => reply('seen', `${t.title} is marked as watched.`)}>Seen it</button>
           <button className="btn" disabled={busy} onClick={() => reply('no', `${t.title} is gone. Nobody is told.`)}>Not for me</button>
         </div>
         {problem && <p className="problem" role="alert">{problem}</p>}
@@ -40,17 +44,44 @@ export function Postcard({ title: t, tips, onDone }: ReturnType<typeof cards>[nu
   )
 }
 
+export interface Answered { said: string; t?: Title; /** What the list had before the answer. */ before?: Item }
+
+/** Says what just happened, and lets them take back a wrong press. It goes away by itself. */
+export function Undo({ answered, onDone }: { answered?: Answered; onDone: (x?: Answered) => void }) {
+  const { undoAnswer } = usePeople()
+  const { setStatus, items } = useStore()
+  const { run, busy, problem } = useOnce()
+  const box = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (!answered) return
+    // The button they pressed is gone, so keyboards and screen readers continue here.
+    box.current?.focus({ preventScroll: true })
+    const timer = setTimeout(() => onDone(undefined), 12_000)
+    return () => clearTimeout(timer)
+  }, [answered])
+  if (!answered) return null
+  const { said, t, before } = answered
+  const undo = async (t: Title) => {
+    if (!await run(() => undoAnswer(t.id))) return
+    if (items[t.id]?.status !== before?.status) setStatus(t, before?.status ?? null)
+    onDone({ said: `${t.title} is back.` })
+  }
+  return <p ref={box} tabIndex={-1} className="toast undo glass" role="status"><span>{problem || said}</span>{t && !problem && <button className="btn" disabled={busy} onClick={() => undo(t)}>Undo</button>}</p>
+}
+
 /** On a movie's page: who suggested it and why. It stays there after it is on the list. */
 export function FromFriends({ t }: { t: Title }) {
   const { circle, answer } = usePeople()
+  const { items } = useStore()
   const { run, busy, problem } = useOnce()
+  const [answered, setAnswered] = useState<Answered>()
   const tips = circle?.received.filter((x) => x.title.id === t.id) ?? []
-  if (!tips.length) return null
+  if (!tips.length) return <Undo answered={answered} onDone={setAnswered} />
   return (
     <section className="from-friends">
       <h2>{senders(tips)} picked this for you</h2>
       <Notes tips={tips} />
-      {tips.some((x) => x.answer === 'new') && <button className="quiet left" disabled={busy} onClick={() => run(() => answer(t.id, 'no'))}>Not for me</button>}
+      {tips.some((x) => x.answer === 'new') && <button className="quiet left" disabled={busy} onClick={async () => { if (await run(() => answer(t.id, 'no'))) setAnswered({ said: `${t.title} is gone from your Home. Nobody is told.`, t, before: items[t.id] }) }}>Not for me</button>}
       {problem && <p className="problem" role="alert">{problem}</p>}
     </section>
   )
@@ -58,7 +89,7 @@ export function FromFriends({ t }: { t: Title }) {
 
 const MOST = 200
 /** What became of a suggestion, in the sender's words. */
-const became = { new: 'No answer yet', added: 'On their list', seen: 'Had already seen it', watched: 'Watched it' }
+export const became = { new: 'No answer yet', added: 'On their list', seen: 'Had already seen it', watched: 'Watched it' }
 
 /** On a movie's page: send it to one friend, with a note on why. */
 export function Suggest({ t, onSent }: { t: Title; onSent: (said: string) => void }) {
@@ -104,25 +135,5 @@ export function Suggest({ t, onSent }: { t: Title; onSent: (said: string) => voi
         </>
       )}
     </form>
-  )
-}
-
-/** What someone suggested to their friends, and what became of it. */
-export function Sent() {
-  const { circle, takeBack } = usePeople()
-  const { run, busy, problem } = useOnce()
-  if (!circle?.sent.length) return null
-  return (
-    <section>
-      <h2>You suggested</h2>
-      <p className="empty">Each one leaves this list by itself: after 30 days if they answered, after 60 if not.</p>
-      {problem && <p className="problem" role="alert">{problem}</p>}
-      {circle.sent.map((x) => (
-        <div key={x.who.id + x.title.id} className="line sent">
-          <Link to={`/title/${x.title.id}`}><Poster t={x.title} bare /><span><b className="two-lines">{x.title.title}</b><small><Avatar id={x.who.id} /> {x.who.name}. {became[x.answer]}</small></span></Link>
-          {x.answer === 'new' && <button className="btn" disabled={busy} aria-label={`Take back ${x.title.title} from ${x.who.name}`} onClick={() => run(() => takeBack(x.who.id, x.title.id))}>Take back</button>}
-        </div>
-      ))}
-    </section>
   )
 }
