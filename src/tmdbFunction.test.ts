@@ -1,0 +1,65 @@
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
+
+// Runs the real server function with a pretend Supabase and TMDB.
+let handle: (req: Request) => Promise<Response>
+let asked: { url: URL; auth: string | null }[]
+let person: object | null
+
+const raw = { id: 329865, media_type: 'movie', title: 'Arrival', release_date: '2016-11-10', genre_ids: [18, 878], overview: 'Ships.', poster_path: '/p.jpg', backdrop_path: '/s.jpg' }
+const show = { id: 95396, media_type: 'tv', name: 'Severance', first_air_date: '', genre_ids: [10765, 878], overview: null, poster_path: null, backdrop_path: null }
+
+beforeAll(async () => {
+  vi.stubGlobal('Deno', {
+    env: { get: (k: string) => ({ TMDB_TOKEN: 'secret-token', SUPABASE_URL: 'https://db.test' })[k] },
+    serve: (f: typeof handle) => { handle = f },
+  })
+  vi.stubGlobal('fetch', async (input: URL | string, init: RequestInit) => {
+    const url = new URL(input)
+    asked.push({ url, auth: new Headers(init.headers).get('authorization') })
+    const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status })
+    if (url.host === 'db.test') return person ? json(person) : json({}, 401)
+    if (url.pathname.endsWith('/movie/404')) return json({}, 404)
+    if (url.pathname.endsWith('/movie/500')) return json({}, 500)
+    if (url.pathname.endsWith('/movie/329865')) return json({ ...raw, genre_ids: undefined, genres: [{ id: 18 }], runtime: 116 })
+    return json({ results: [raw, { id: 1, media_type: 'person', name: 'Amy Adams' }, show] })
+  })
+  const file = '../supabase/functions/tmdb/index.ts'
+  await import(/* @vite-ignore */ file)
+})
+beforeEach(() => { asked = []; person = { id: 'u1' } })
+
+const get = (q: string, auth = 'Bearer user') => handle(new Request(`https://f.test/tmdb?${q}`, { headers: auth ? { authorization: auth } : {} }))
+const toTmdb = () => asked.filter((a) => a.url.host === 'api.themoviedb.org')
+
+test('nobody reaches TMDB without logging in', async () => {
+  expect((await get('find=x', '')).status).toBe(401)
+  person = null
+  expect((await get('find=x')).status).toBe(401)
+  expect(toTmdb()).toHaveLength(0)
+})
+
+test('search returns movies and series, never people, and never the token', async () => {
+  const text = await (await get('find=arrival%26page%3D9')).text()
+  expect(toTmdb()[0]!.url.searchParams.get('query')).toBe('arrival&page=9')
+  expect(toTmdb()[0]!.auth).toBe('Bearer secret-token')
+  expect(text).not.toContain('secret-token')
+  expect(JSON.parse(text).titles).toEqual([
+    { id: 'movie-329865', kind: 'Movie', title: 'Arrival', year: 2016, genres: ['Drama', 'Sci-fi'], overview: 'Ships.', poster: '/p.jpg', scene: '/s.jpg' },
+    { id: 'tv-95396', kind: 'Series', title: 'Severance', genres: ['Sci-fi'], overview: '', poster: null, scene: null },
+  ])
+})
+
+test('popular titles come once, even when both pages have them', async () => {
+  expect((await (await get('popular')).json()).titles).toHaveLength(2)
+})
+
+test('one title comes with its length', async () => {
+  expect((await (await get('id=movie-329865')).json()).titles[0]).toMatchObject({ minutes: 116, genres: ['Drama'] })
+})
+
+test('bad questions and TMDB trouble get a clear answer', async () => {
+  expect((await get('id=movie-404')).status).toBe(404)
+  expect((await get('id=movie-500')).status).toBe(502)
+  expect((await get('id=../account')).status).toBe(400)
+  expect((await get('find=%20')).status).toBe(400)
+})
