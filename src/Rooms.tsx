@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { byId, image, type Title } from './data'
-import { calm } from './ui'
+import { calm, Shelf } from './ui'
 
 /** The categories in Search: name, light, the genre TMDB calls it, and a still for when nothing popular fits. */
 export const rooms = {
@@ -43,16 +43,14 @@ export function Corridor({ popular, only, onOpen }: { popular: Title[]; only?: R
   }
   return (
     <section className="corridor">
-      <h2 id="rooms">Choose a room</h2>
-      <ul aria-labelledby="rooms">
+      <h2>Choose a category</h2>
+      <Shelf label="Categories">
         {(only ?? (Object.keys(rooms) as Room[])).map((key) => (
-          <li key={key} style={{ '--light': rooms[key].light } as CSSProperties}>
-            <button className={opening === key ? 'opening' : ''} onClick={() => open(key)}>
-              <span className="leaf"><Still path={scene[key]} /><b>{rooms[key].name}</b></span>
-            </button>
-          </li>
+          <button key={key} style={{ '--light': rooms[key].light } as CSSProperties} className={`door-to ${opening === key ? 'opening' : ''}`} onClick={() => open(key)}>
+            <span className="leaf"><Still path={scene[key]} /><b>{rooms[key].name}</b></span>
+          </button>
         ))}
-      </ul>
+      </Shelf>
     </section>
   )
 }
@@ -62,7 +60,7 @@ export function RoomHead({ room, popular, onLeave }: { room: Room; popular: Titl
     <div className="room-head" style={{ '--light': rooms[room].light } as CSSProperties}>
       <Still path={stills(popular)[room]} />
       <h2>{rooms[room].name}</h2>
-      <button className="btn" onClick={onLeave}>All rooms</button>
+      <button className="btn" onClick={onLeave}>All categories</button>
     </div>
   )
 }

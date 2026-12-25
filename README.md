@@ -18,7 +18,7 @@ Start a group and send its invite link. Up to ten people share a list and choose
 
 Search asks `supabase/functions/tmdb`, a small server function that asks TMDB. It keeps the TMDB token off the page and only answers people who are logged in. Your list and ratings are saved to your account, and only you can see them. One account can search 30 times a minute.
 
-Without a name in mind, open a room: comedy, thriller, anime and so on. Each movie shows the services that have it, free ones first, and the countries they have it in.
+Without a name in mind, look through this week's popular movies and series, or open a category: comedy, thriller, anime and so on. Each movie has its director, cast and trailer, and shows the services that have it, free ones first, and the countries they have it in.
 
 ## How the vote works
 
@@ -30,7 +30,6 @@ Nobody has to be there at the same time. Once two people have done a step, anyon
 
 ## Next
 
-- Chat and comments
 - Which episode you're on
 - Resetting a forgotten password
 

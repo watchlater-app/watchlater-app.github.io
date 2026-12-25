@@ -57,9 +57,9 @@ function App() {
         </Routes>
       </main>
       {trouble && <p className="problem toast" role="alert">{trouble} {loading && <button className="quiet inline" onClick={reload}>Try again</button>}</p>}
-      {!voting && <nav className="tabs glass" aria-label="Main">
+      {!voting && <><div className="fade" /><nav className="tabs glass" aria-label="Main">
         {nav.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} />{label}</NavLink>)}
-      </nav>}
+      </nav></>}
     </>
   )
 }

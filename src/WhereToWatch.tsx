@@ -2,9 +2,57 @@ import { useEffect, useState } from 'react'
 import { countryName, countryTag, guessCountry } from './countries'
 import { useStore } from './store'
 import { whereToWatch, type Service, type Services } from './tmdb'
-import { Icon } from './ui'
+import { calm, Icon } from './ui'
 
 const ways: [keyof Omit<Services, 'link'>, string][] = [['free', 'Free'], ['stream', 'With a subscription'], ['rent', 'Rent'], ['buy', 'Buy']]
+
+/** The services someone pays for first, then the ones around here. */
+function sortFor(mine: string[], here: string) {
+  const rank = (x: Service) => (mine.includes(x.name) ? 2 : 0) + (x.countries.includes(here) ? 1 : 0)
+  return (list: Service[]) => [...list].sort((a, b) => rank(b) - rank(a))
+}
+
+/** The names on the button: the first two, then how many more. */
+export function someNames(all: string[]) {
+  const names = [...new Set(all)]
+  return names.length < 3 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`
+}
+
+const DAY = 86_400_000
+/** What to say when no service has it. Only what we really know. */
+export function notStreaming(released: string | null | undefined, isMovie: boolean, now = Date.now()) {
+  const day = released ? Date.parse(`${released}T00:00`) : NaN
+  if (day > now) return `Comes out ${new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+  if (isMovie && now - day < 90 * DAY) return 'New, so try the cinema. No streaming service has it yet.'
+  return 'No streaming service has this right now.'
+}
+
+/** The first thing on a movie's page: how to watch it, and its trailer. */
+export function WatchFirst({ id, released, ready, trailer }: { id: string; released?: string | null; ready: boolean; trailer?: string | null }) {
+  const { services: mine } = useStore()
+  const [found, setFound] = useState<{ id: string; s?: Services }>()
+  useEffect(() => {
+    let current = true
+    whereToWatch(id).then((s) => { if (current) setFound({ id, s }) }, () => { if (current) setFound({ id }) })
+    return () => { current = false }
+  }, [id])
+  const now = found?.id === id ? found : undefined
+  const sort = sortFor(mine, guessCountry())
+  const watch = now?.s ? sort([...now.s.free, ...now.s.stream]) : []
+  const pay = now?.s ? sort([...now.s.rent, ...now.s.buy]) : []
+  const some = watch.length ? watch : pay
+  const go = () => document.getElementById('where')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' })
+  return (
+    <div className="watch-first">
+      <div className="actions">
+        {!now ? <button className="btn main" disabled>Checking where to watch…</button>
+          : some.length > 0 && <button className="btn main watch" onClick={go}><Icon name="play" /><span>{watch.length ? 'Where to watch' : 'Rent or buy'}<small>{someNames(some.map((x) => x.name))}</small></span></button>}
+        {trailer && <a className="btn" href={`https://www.youtube.com/watch?v=${trailer}`} target="_blank" rel="noreferrer" aria-label="Trailer on YouTube">Trailer</a>}
+      </div>
+      {now?.s && !some.length && ready && <p className="status">{notStreaming(released, id.startsWith('movie-'))}</p>}
+    </div>
+  )
+}
 
 /** Every service that has this title, wherever it is. The ones you have, then the ones around you, come first. */
 export function WhereToWatch({ id }: { id: string }) {
@@ -18,13 +66,14 @@ export function WhereToWatch({ id }: { id: string }) {
   const now = found?.id === id ? found : undefined
   const s = now?.services
   const any = s && ways.some(([way]) => s[way].length > 0)
+  // The top of the page already says that nobody has it.
+  if (s && !any) return null
   return (
-    <section>
+    <section id="where">
       <h2>Where to watch</h2>
       {!now ? <p className="empty" role="status">Checking…</p>
         : now.problem ? <p className="problem">{now.problem} <button className="quiet inline" onClick={() => { setFound(undefined); setTries((n) => n + 1) }}>Try again</button></p>
-        : any ? ways.map(([way, title]) => s[way].length > 0 && <Way key={way} title={title} list={s[way]} link={s.link} paid={way === 'stream'} />)
-        : <p className="empty">No streaming service has this right now.</p>}
+        : s && ways.map(([way, title]) => s[way].length > 0 && <Way key={way} title={title} list={s[way]} link={s.link} paid={way === 'stream'} />)}
       <p className="source">{any && 'A service may only play a movie inside the countries it is listed for. '}Streaming information comes from JustWatch.</p>
     </section>
   )
@@ -39,10 +88,7 @@ function Way({ title, list, link, paid }: { title: string; list: Service[]; link
   const here = guessCountry()
   const has = (x: Service) => paid && mine.includes(x.name)
   // Sorted once, so nothing jumps away while you tap.
-  const [sorted] = useState(() => {
-    const rank = (x: Service) => (has(x) ? 2 : 0) + (x.countries.includes(here) ? 1 : 0)
-    return [...list].sort((a, b) => rank(b) - rank(a))
-  })
+  const [sorted] = useState(() => sortFor(paid ? mine : [], here)(list))
   const chosen = sorted.find((x) => x.name === open)
   return (
     <div className="ways">

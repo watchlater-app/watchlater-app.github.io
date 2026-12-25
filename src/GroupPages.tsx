@@ -7,7 +7,7 @@ import { call, inviteLink, recent, useAct, useGroups, type GroupState, type Nigh
 import { listNames } from './nightRules'
 import { Result } from './NightPage'
 import { useStore } from './store'
-import { Avatar, Glow, Icon, People, person, Poster, PosterLink, Wall } from './ui'
+import { Avatar, Glow, Icon, People, person, Poster, PosterLink, Shelf, Wall } from './ui'
 
 const PENDING = 'watchlater-invite'
 /** Where to go after creating an account or logging in: back to the invite, if there was one. */
@@ -174,16 +174,16 @@ export function RealGroup() {
       {shared.length ? by.map((who) => (
         <section key={who} className="brings">
           <h2><Avatar id={who ?? ''} />{person(who ?? '').name} brought</h2>
-          <div className="row">
+          <Shelf>
             {g.shared.filter((s) => s.by === who).map(({ title: t }) => <PosterLink key={t.id} t={t} note={<span><b>{t.title}</b><br />{t.genres[0]}{items[t.id]?.status === 'watched' && <span className="tag">, seen</span>}</span>} />)}
-          </div>
+          </Shelf>
         </section>
       )) : <section><h2>Shared list</h2><p className="empty">Nothing here yet. <Link to="/search">Find a movie</Link>, open it and tap Share it.</p></section>}
 
       {g.past.length > 0 && (
         <section>
           <h2>Past movie nights</h2>
-          <div className="row stubs">{g.past.map((n) => <Stub key={n.id} n={n} />)}</div>
+          <Shelf className="stubs">{g.past.map((n) => <Stub key={n.id} n={n} />)}</Shelf>
         </section>
       )}
       {!alone && <section><h2>Invite</h2><InviteButtons g={g} /></section>}

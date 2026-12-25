@@ -1,4 +1,4 @@
-import type { ReactNode, SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { seatColors, useAuth, type Profile } from './auth'
 import { image, look, ME, type Art, type Title } from './data'
@@ -12,6 +12,7 @@ const paths: Record<string, string> = {
   back: 'M15 5l-7 7 7 7',
   plus: 'M12 5v14M5 12h14',
   eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400z',
+  play: 'M8 5.500v13l10.500-6.500z',
   check: 'M5 12.500l4.500 4.500L19 7.500',
 }
 
@@ -92,6 +93,33 @@ export function PosterLink({ t, note }: { t: Title; note?: ReactNode }) {
       <Poster t={t} />
       {note && <span className="poster-note">{note}</span>}
     </Link>
+  )
+}
+
+/** A row that scrolls sideways: swipe it, or use the arrows with a mouse. */
+export function Shelf({ className = '', label, children }: { className?: string; label?: string; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState({ left: false, right: false })
+  function look() {
+    const e = row.current!
+    const left = e.scrollLeft > 8
+    const right = e.scrollLeft + e.clientWidth < e.scrollWidth - 8
+    setMore((old) => (old.left === left && old.right === right ? old : { left, right }))
+  }
+  // Posters arrive later and windows change size, so it keeps checking if there is more to see.
+  useEffect(look)
+  useEffect(() => {
+    const watch = new ResizeObserver(look)
+    watch.observe(row.current!)
+    return () => watch.disconnect()
+  }, [])
+  const move = (way: 1 | -1) => row.current!.scrollBy({ left: way * row.current!.clientWidth * 0.8, behavior: calm() ? 'auto' : 'smooth' })
+  return (
+    <div className="shelf">
+      <div className={`row ${className}`} ref={row} onScroll={look} role={label ? 'group' : undefined} aria-label={label}>{children}</div>
+      {more.left && <button className="glass before" onClick={() => move(-1)} aria-label="Show earlier ones"><Icon name="back" /></button>}
+      {more.right && <button className="glass after" onClick={() => move(1)} aria-label="Show more"><Icon name="back" /></button>}
+    </div>
   )
 }
 

@@ -15,7 +15,6 @@ async function askTitles(params: Record<string, string>) {
 }
 
 export const findTitles = (words: string) => askTitles({ find: words })
-export const fullTitle = async (id: string) => (await askTitles({ id }))[0]
 
 /** Keeps an answer for this visit, but forgets a failure so it can be tried again. */
 const kept = new Map<string, Promise<unknown>>()
@@ -23,6 +22,24 @@ function once<T>(key: string, get: () => Promise<T>) {
   if (!kept.has(key)) kept.set(key, get().catch((e) => { kept.delete(key); throw e }))
   return kept.get(key) as Promise<T>
 }
+
+export interface More {
+  /** Directors of a movie, or the people who created a series. */
+  by: string[]
+  cast: { name: string; role: string; photo: string | null }[]
+  /** YouTube's name for the trailer. */
+  trailer: string | null
+  /** Out of ten. Missing when too few people have rated it. */
+  score: number | null
+  /** The first day it came out, or will come out, such as 2026-12-18. */
+  released: string | null
+}
+/** One title in full, with the people in it. */
+export const aboutTitle = (id: string) => once(`about ${id}`, async () => {
+  const { titles, more } = await ask<{ titles: Title[]; more?: More }>({ id })
+  remember(titles)
+  return { t: titles[0], more }
+})
 
 /** This week's favourites. */
 export const popularTitles = () => once('popular', () => askTitles({ popular: '1' }))

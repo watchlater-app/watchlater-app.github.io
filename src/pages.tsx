@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Friends } from './Friends'
-import { byId, isReal, ME, titles, type Title } from './data'
+import { byId, image, isReal, ME, titles, type Title } from './data'
 import { useAuth } from './auth'
 import { useStore } from './store'
 import { Corridor, RoomHead, roomOf, rooms, type Room } from './Rooms'
@@ -11,9 +11,9 @@ import { useAct, useGroups, recent } from './groups'
 import { nightAction } from './GroupPages'
 import { listNames, standing } from './nightRules'
 import { NightTicket, SuggestTonight } from './NightPage'
-import { findTitles, fullTitle, popularTitles, roomTitles } from './tmdb'
-import { WhereToWatch } from './WhereToWatch'
-import { Avatar, calm, facts, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars } from './ui'
+import { aboutTitle, findTitles, popularTitles, roomTitles, type More } from './tmdb'
+import { WatchFirst, WhereToWatch } from './WhereToWatch'
+import { Avatar, calm, facts, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Shelf, Stars } from './ui'
 
 const names = (ids: string[]) => listNames(ids.map((id) => person(id).name))
 
@@ -71,7 +71,7 @@ export function Home() {
       <section>
         <h2>Your list</h2>
         {s.pending.length ? (
-          <div className="row">{s.pending.map((x) => <PosterLink key={x.id} t={x} />)}</div>
+          <Shelf>{s.pending.map((x) => <PosterLink key={x.id} t={x} />)}</Shelf>
         ) : (
           <p className="empty">{s.loading ? 'Loading your list…' : 'Nothing waiting.'} <Link to="/search">Find something to watch</Link></p>
         )}
@@ -79,7 +79,7 @@ export function Home() {
       {fromFriends.length > 0 && (
         <section>
           <h2>From your friends</h2>
-          <div className="row scenes">{fromFriends.slice(0, 12).map((x) => <SceneLink key={x.title.id} t={x.title} by={x.by!} />)}</div>
+          <Shelf className="scenes">{fromFriends.slice(0, 12).map((x) => <SceneLink key={x.title.id} t={x.title} by={x.by!} />)}</Shelf>
         </section>
       )}
     </>
@@ -110,6 +110,8 @@ function useFound(words: string, room: Room | undefined): { titles: Title[]; bus
 
 const sampleRooms = (Object.keys(rooms) as Room[]).filter((r) => titles.some((t) => t.genres.includes(rooms[r].genre)))
 
+const Name = ({ t }: { t: Title }) => <span><b className="two-lines">{t.title}</b>{[t.year, t.kind === 'Series' && 'Series'].filter(Boolean).join(', ')}</span>
+
 export function Search() {
   const { id } = useAuth()
   // Kept in the address, so Back returns to the same results.
@@ -121,8 +123,10 @@ export function Search() {
   const all = useFound(words, room)
   const { pool = [] } = useStore()
   // Some rooms only have movies, so there is nothing to choose there.
-  const choice = !room || (all.titles.some((t) => t.kind === 'Movie') && all.titles.some((t) => t.kind === 'Series'))
+  const choice = !!words || !!room && (all.titles.some((t) => t.kind === 'Movie') && all.titles.some((t) => t.kind === 'Series'))
   const found = all.titles.filter((t) => !choice || kind === 'All' || t.kind === kind)
+  // The ones kept from last time show straight away, while newer ones load.
+  const popular = id && !words && !room && !all.failed ? (all.titles.length && !all.busy ? all.titles : pool) : []
   const enter = (next?: Room) => { setKind('All'); setParams(next ? { room: next } : {}); scrollTo({ top: 0 }) }
   const label = id ? 'Movie or series' : 'Title or genre'
   return (
@@ -134,6 +138,10 @@ export function Search() {
         <span className="sr">{label}</span>
         <input type="search" value={q} onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })} placeholder={label} />
       </label>
+      {popular.length > 0 && (['Movie', 'Series'] as const).map((k) => {
+        const some = popular.filter((t) => t.kind === k)
+        return some.length > 0 && <section key={k} className="popular"><h2>Popular {k === 'Movie' ? 'movies' : 'series'} this week</h2><Shelf>{some.map((t) => <PosterLink key={t.id} t={t} note={<Name t={t} />} />)}</Shelf></section>
+      })}
       {!words && (room ? <RoomHead room={room} popular={pool} onLeave={() => enter()} /> : <Corridor popular={pool} only={id ? undefined : sampleRooms} onOpen={enter} />)}
       {choice && <div className="chips" role="group" aria-label="Type">
         {(['All', 'Movie', 'Series'] as const).map((k) => (
@@ -141,28 +149,29 @@ export function Search() {
         ))}
       </div>}
       {!id && <p className="empty">These are {titles.length} samples. <Link to="/join">Create an account</Link> to search every movie and series.</p>}
-      {id && !words && !room && !all.failed && <h2>Popular this week</h2>}
       <p className="sr" role="status">{all.busy ? 'Searching' : `${found.length} found`}</p>
       {all.failed && !all.busy ? <p className="problem">{all.failed} <button className="quiet inline" onClick={all.retry}>Try again</button></p>
-        : found.length ? <div key={room} className={`grid ${all.busy ? 'busy' : ''} ${room ? 'lit' : ''}`} style={room && { '--light': rooms[room].light } as CSSProperties}>{found.map((t) => <PosterLink key={t.id} t={t} note={id && <span><b>{t.title}</b><br />{[t.year, t.kind === 'Series' && 'Series'].filter(Boolean).join(', ')}</span>} />)}</div>
+        : popular.length ? null
+        : found.length ? <div key={room} className={`grid ${all.busy ? 'busy' : ''} ${room ? 'lit' : ''}`} style={room && { '--light': rooms[room].light } as CSSProperties}>{found.map((t) => <PosterLink key={t.id} t={t} note={id && <Name t={t} />} />)}</div>
         : <p className="empty">{all.busy ? 'Searching…' : words ? `No ${kind === 'All' ? 'title' : kind.toLowerCase()} matches “${words}”.` : 'Nothing here right now.'}</p>}
     </>
   )
 }
 
-/** A title we already know, filled in with its length from TMDB when that is missing. */
+/** A title we already know, filled in from TMDB with its length, the people in it and its trailer. */
 function useTitle(titleId: string) {
   const { id } = useAuth()
-  const [full, setFull] = useState<{ id: string; t?: Title }>()
+  const [full, setFull] = useState<{ id: string; t?: Title; more?: More }>()
   const known = byId(titleId)
-  const missing = !!id && isReal(titleId) && !known?.minutes && !known?.seasons
+  const ask = !!id && isReal(titleId)
   useEffect(() => {
-    if (!missing) return
+    if (!ask) return
     let current = true
-    fullTitle(titleId).then((t) => { if (current) setFull({ id: titleId, t }) }, () => { if (current) setFull({ id: titleId }) })
+    aboutTitle(titleId).then((x) => { if (current) setFull({ id: titleId, ...x }) }, () => { if (current) setFull({ id: titleId }) })
     return () => { current = false }
-  }, [missing, titleId])
-  return { t: (full?.id === titleId && full.t) || known, waiting: missing && full?.id !== titleId }
+  }, [ask, titleId])
+  const now = full?.id === titleId ? full : undefined
+  return { t: now?.t ?? known, more: now?.more, waiting: ask && !now }
 }
 
 function Plot({ t }: { t: Title }) {
@@ -174,7 +183,7 @@ function Plot({ t }: { t: Title }) {
 
 export function TitlePage() {
   const titleId = useParams().id ?? ''
-  const { t, waiting } = useTitle(titleId)
+  const { t, more, waiting } = useTitle(titleId)
   const { id } = useAuth()
   const s = useStore()
   const go = useNavigate()
@@ -197,12 +206,14 @@ export function TitlePage() {
             <h1>{t.title}</h1>
             <p className="meta">{facts(t)}</p>
             <p className="meta">{t.genres.join(', ')}</p>
+            {more?.score && <p className="meta">{more.score} of 10 on TMDB</p>}
           </div>
         </div>
+        {id && isReal(t.id) && <WatchFirst id={t.id} released={more?.released} ready={!waiting} trailer={more?.trailer} />}
         <div className="actions">
           {status !== 'watched' && (
-            <button className={status ? 'btn' : 'btn main'} disabled={s.loading} onClick={() => s.setStatus(t, status ? null : 'pending')}>
-              <Icon name={status ? 'check' : 'plus'} />{status ? 'On your list' : 'Add to your list'}
+            <button className="btn" disabled={s.loading} onClick={() => s.setStatus(t, status ? null : 'pending')}>
+              <Icon name={status ? 'check' : 'plus'} />{status ? 'On your list' : 'Add to list'}
             </button>
           )}
           <button className={status === 'watched' ? 'btn main' : 'btn'} aria-pressed={status === 'watched'} disabled={s.loading} onClick={() => s.setStatus(t, status === 'watched' ? 'pending' : 'watched')}>
@@ -211,12 +222,30 @@ export function TitlePage() {
           {id && <SuggestTonight t={t} />}
         </div>
         <Plot key={t.id} t={t} />
+        {more?.by.length ? <p className="meta by">{t.kind === 'Series' ? 'Created' : 'Directed'} by {listNames(more.by)}</p> : null}
         {id && isReal(t.id) && <WhereToWatch id={t.id} />}
+        {more?.cast.length ? <Cast people={more.cast} /> : null}
         <h2>Your rating</h2>
         <Stars value={item?.rating ?? 0} onRate={(n) => { if (!s.loading) s.rate(t, n) }} label={`Rate ${t.title}`} />
         {id && <InGroup t={t} />}
       </div>
     </article>
+  )
+}
+
+function Cast({ people }: { people: More['cast'] }) {
+  return (
+    <section className="cast">
+      <h2>Cast</h2>
+      <Shelf>
+        {people.map((p) => (
+          <div key={p.name + p.role}>
+            <span className="photo" aria-hidden="true">{p.name[0]}{p.photo && <img src={image(p.photo, 'w185')} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true }} />}</span>
+            <b className="two-lines">{p.name}</b><small className="two-lines">{p.role}</small>
+          </div>
+        ))}
+      </Shelf>
+    </section>
   )
 }
 

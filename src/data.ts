@@ -36,7 +36,7 @@ export const titles: Title[] = [
 ]
 
 /** Images come straight from TMDB's image server, at the smallest size that fits. */
-export const image = (path: string, size: 'w300' | 'w342' | 'w500' | 'w780' | 'w1280') => `https://image.tmdb.org/t/p/${size}${path}`
+export const image = (path: string, size: 'w185' | 'w300' | 'w342' | 'w500' | 'w780' | 'w1280') => `https://image.tmdb.org/t/p/${size}${path}`
 
 const known = new Map(titles.map((t) => [t.id, t]))
 /** Every title met so far, so any page can show it straight away. */
