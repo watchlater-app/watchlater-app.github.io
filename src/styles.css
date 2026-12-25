@@ -289,6 +289,7 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 .btn.danger { border-color: var(--danger); color: var(--danger); }
 .quiet.inline { display: inline; margin: 0; padding: 0 0.25rem; }
 .account { border: 0; }
+.account .btn { flex: none; }
 .account .who { min-width: 0; overflow-wrap: anywhere; }
 
 @media (min-width: 44rem) {
