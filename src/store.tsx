@@ -1,3 +1,4 @@
+import { friends, ME, picksFor } from './data'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type Status = 'pending' | 'watched'
@@ -16,26 +17,23 @@ export interface VoteState {
 interface Saved {
   status: Record<string, Status>
   ratings: Record<string, number>
-  group: { id: string; by: string }[]
+  /** Titles this person put on the shared list. */
+  shared: string[]
+  /** Which set of suggestions the sample friends are on. */
+  round: number
   vote: VoteState
   theme: 'system' | 'light' | 'dark'
   solid: boolean
 }
 
-const KEY = 'watchlater-preview'
+const KEY = 'watchlater-preview-2'
 export const newVote: VoteState = { step: 'suggest', suggested: [] }
 
 const start: Saved = {
   status: { interstellar: 'watched', whiplash: 'watched', arrival: 'pending', dune: 'pending', severance: 'pending' },
   ratings: { interstellar: 5, whiplash: 4 },
-  group: [
-    { id: 'spirited-away', by: 'amina' },
-    { id: 'whiplash', by: 'kenji' },
-    { id: 'parasite', by: 'sara' },
-    { id: 'budapest', by: 'amina' },
-    { id: 'spider-verse', by: 'kenji' },
-    { id: 'arrival', by: 'me' },
-  ],
+  shared: ['arrival'],
+  round: -1,
   vote: newVote,
   theme: 'system',
   solid: false,
@@ -43,9 +41,11 @@ const start: Saved = {
 
 function load(): Saved {
   try {
-    return { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    const s: Saved = { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    // New movies on the table every visit, but never in the middle of a vote.
+    return s.vote.step === 'suggest' && !s.vote.suggested.length ? { ...s, round: s.round + 1 } : s
   } catch {
-    return start
+    return { ...start, round: 0 }
   }
 }
 
@@ -66,8 +66,15 @@ function useStoreValue() {
 
   return useMemo(() => {
     const patch = (p: Partial<Saved>) => set((old) => ({ ...old, ...p }))
+    const picks = picksFor(s.round)
+    const theirs = friends.flatMap((f) => picks[f.id]!.map((id) => ({ id, by: f.id })))
+    const all = [...theirs, ...s.shared.map((id) => ({ id, by: ME }))]
     return {
       ...s,
+      /** What each friend suggests for tonight. */
+      picks,
+      /** The shared list: every title once, with whoever brought it first. */
+      group: all.filter((g, i) => all.findIndex((x) => x.id === g.id) === i),
       setStatus: (id: string, status: Status | null) =>
         set((old) => {
           const next = { ...old.status }
@@ -80,10 +87,10 @@ function useStoreValue() {
       toggleGroup: (id: string) =>
         set((old) => ({
           ...old,
-          group: old.group.some((g) => g.id === id) ? old.group.filter((g) => g.id !== id) : [...old.group, { id, by: 'me' }],
+          shared: old.shared.includes(id) ? old.shared.filter((x) => x !== id) : [...old.shared, id],
         })),
       setVote: (v: Partial<VoteState>) => set((old) => ({ ...old, vote: { ...old.vote, ...v } })),
-      resetVote: () => patch({ vote: newVote }),
+      resetVote: () => patch({ vote: newVote, round: s.round + 1 }),
       setTheme: (theme: Saved['theme']) => patch({ theme }),
       setSolid: (solid: boolean) => patch({ solid }),
     }

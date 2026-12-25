@@ -43,15 +43,21 @@ export interface Friend {
   id: string
   name: string
   color: string
-  suggests: string[]
 }
 
 export const ME = 'me'
 
 export const friends: Friend[] = [
-  { id: 'amina', name: 'Amina', color: '#e58f7b', suggests: ['spirited-away', 'budapest'] },
-  { id: 'kenji', name: 'Kenji', color: '#7ca6c7', suggests: ['whiplash', 'spider-verse'] },
-  { id: 'sara', name: 'Sara', color: '#9cc29a', suggests: ['parasite', 'spirited-away'] },
+  { id: 'faith', name: 'Faith', color: '#e58f7b' },
+  { id: 'ayman', name: 'Ayman', color: '#7ca6c7' },
+  { id: 'ndaba', name: 'Ndaba', color: '#9cc29a' },
+  { id: 'salah', name: 'Salah', color: '#b9a5dc' },
 ]
+
+/** What the sample friends suggest: five movies between them, all different from the round before. */
+export function picksFor(round: number): Record<string, string[]> {
+  const [a, b, c, d, e] = Array.from({ length: 5 }, (_, i) => titles[(round * 5 + i + 2) % titles.length]!.id) as [string, string, string, string, string]
+  return { faith: [a, b], ayman: [c, d], ndaba: [e, a], salah: [c, e] }
+}
 
 export const groupName = 'Friday film club'

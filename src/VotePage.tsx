@@ -15,10 +15,10 @@ const heads = {
 } as const
 
 /** The sample friends decide by a fixed rule: never against their own suggestions. */
-function friendCuts(all: string[]): ByMember<string> {
+function friendCuts(all: string[], picks: ByMember<string[]>): ByMember<string> {
   const out: ByMember<string> = {}
   for (const f of friends) {
-    const target = [...all].reverse().find((id) => !f.suggests.includes(id) && !Object.values(out).includes(id))
+    const target = [...all].reverse().find((id) => !picks[f.id]!.includes(id) && !Object.values(out).includes(id))
     if (target) out[f.id] = target
   }
   return out
@@ -28,7 +28,7 @@ const known = (ids: string[]) => ids.map(byId).filter((t): t is Title => !!t)
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function VotePage() {
-  const { vote, setVote, resetVote, group } = useStore()
+  const { vote, setVote, resetVote, group, picks } = useStore()
   const [sliding, setSliding] = useState(false)
   const [fresh, setFresh] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -40,11 +40,11 @@ export function VotePage() {
     else heading.current?.focus()
   }, [vote.step])
 
-  const all = candidates({ ...Object.fromEntries(friends.map((f) => [f.id, f.suggests])), [ME]: vote.suggested })
-  const cuts: ByMember<string> = vote.cut ? { [ME]: vote.cut, ...friendCuts(all.filter((id) => id !== vote.cut)) } : {}
+  const all = candidates({ ...picks, [ME]: vote.suggested })
+  const cuts: ByMember<string> = vote.cut ? { [ME]: vote.cut, ...friendCuts(all.filter((id) => id !== vote.cut), picks) } : {}
   const left = vote.cut ? afterCuts(all, cuts) : all
   const crossed = all.filter((id) => !left.includes(id))
-  const ballots: ByMember<string> = Object.fromEntries(friends.map((f) => [f.id, f.suggests.find((id) => left.includes(id)) ?? left[0] ?? '']))
+  const ballots: ByMember<string> = Object.fromEntries(friends.map((f) => [f.id, picks[f.id]!.find((id) => left.includes(id)) ?? left[0] ?? '']))
   if (vote.ballot) ballots[ME] = vote.ballot
 
   const pool = known(vote.step === 'suggest' ? group.map((g) => g.id) : vote.step === 'cut' ? all : left)
@@ -52,7 +52,7 @@ export function VotePage() {
   const picked = byId(chosen[0] ?? '')
   const winner = byId(vote.winner ?? '')
 
-  const by = (id: string) => [...friends.filter((f) => f.suggests.includes(id)).map((f) => f.id), ...(vote.step !== 'suggest' && vote.suggested.includes(id) ? [ME] : [])]
+  const by = (id: string) => [...friends.filter((f) => picks[f.id]!.includes(id)).map((f) => f.id), ...(vote.step !== 'suggest' && vote.suggested.includes(id) ? [ME] : [])]
   const cutter = (id: string) => Object.keys(cuts).find((who) => cuts[who] === id)
 
   function choose({ id }: Title) {

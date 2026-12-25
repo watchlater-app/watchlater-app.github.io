@@ -1,15 +1,18 @@
 import type { CSSProperties } from 'react'
-import { friends, groupName, ME, type Title } from './data'
-import type { VoteState } from './store'
+import { byId, friends, groupName, ME, type Title } from './data'
+import { useStore, type VoteState } from './store'
 import { Avatar, person, Poster } from './ui'
 
 /** What the group gets at the end: tonight's movie, signed by everyone who voted. */
 export function Ticket({ t, vote, fresh = false }: { t: Title; vote: VoteState; fresh?: boolean }) {
+  const { picks } = useStore()
   const part = (id: string) => {
-    const suggested = id === ME ? vote.suggested : friends.find((f) => f.id === id)?.suggests ?? []
-    if (suggested.includes(t.id)) return 'Picked it'
+    const suggested = id === ME ? vote.suggested : picks[id] ?? []
+    if (suggested.includes(t.id)) return 'Suggested it'
     if (!vote.ballots) return ''
-    return vote.ballots[id] === t.id ? 'Voted for it' : 'Outvoted'
+    const ballot = vote.ballots[id]
+    if (ballot === t.id) return 'Voted for it'
+    return ballot ? `Voted for ${byId(ballot)?.title}` : ''
   }
   const night = vote.decided && new Date(vote.decided).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
   return (
