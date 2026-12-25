@@ -117,6 +117,7 @@ export function Invite() {
 function InviteButtons({ g }: { g: GroupState }) {
   const [said, setSaid] = useState('')
   const link = inviteLink(g.invite)
+  if (g.people.length >= 10) return <p className="empty">All ten seats are taken.</p>
   async function copy() {
     try { await navigator.clipboard.writeText(link); setSaid('Link copied. Send it to your friends.') } catch { setSaid(link) }
   }

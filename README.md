@@ -4,26 +4,35 @@ Keep a list of movies and series, share it with friends, and vote on what to wat
 
 **Try it:** https://ramadhanadam.github.io/watchlater-app/
 
-This is an early version. Accounts, friends, search and your own list are real. The film club and its votes are still samples. Without an account you see 12 sample titles, and your list stays in your browser.
+This is an early version. Without an account you see 12 sample titles and a sample film club, and your list stays in your browser.
 
 ## Friends
 
 Everyone gets a friend ID to share. You see each other only after the other person accepts. Nobody can search for people, and nobody sees your email. The rules are in `supabase/migrations`.
 
+## Groups
+
+Start a group and send its invite link. Up to ten people share a list and choose movies together. Everyone in a group sees the others' names and characters. The owner can make a new link, and the old one stops working.
+
 ## Search and your list
 
-Search asks `supabase/functions/tmdb`, a small server function that asks TMDB. It keeps the TMDB token off the page and only answers people who are logged in. Your list and ratings are saved to your account, and only you can see them.
+Search asks `supabase/functions/tmdb`, a small server function that asks TMDB. It keeps the TMDB token off the page and only answers people who are logged in. Your list and ratings are saved to your account, and only you can see them. One account can search 30 times a minute.
+
+Without a name in mind, open a room: comedy, thriller, anime and so on. Each movie shows the services that have it, free ones first, and the countries they have it in.
 
 ## How the vote works
 
-1. Everyone suggests up to two titles.
-2. Everyone crosses one out. At least two always stay.
+1. Everyone suggests up to two titles, or one if the group has more than five people.
+2. Everyone can cross one out, until two are left.
 3. Everyone votes once. A tie is settled by chance.
+
+Nobody has to be there at the same time. Once two people have done a step, anyone can move on, and the app first says who would miss out. The rules run in the database, so no phone can skip a step or see votes early.
 
 ## Next
 
-- Groups with your real friends
-- Where to stream it in your country
+- Chat and comments
+- Which episode you're on
+- Resetting a forgotten password
 
 ## Run it
 
@@ -32,10 +41,10 @@ npm install
 npm run dev
 ```
 
-`npm test` checks the voting rules, the movies on the table, the login messages and the search function. `npm run build` makes the site in `dist`.
+`npm test` checks the voting rules, the movies on the table, the login messages, the country tags and the search function. `npm run build` makes the site in `dist`.
 
 Every push to `main` publishes to GitHub Pages.
 
 ## Credit
 
-Posters and pictures come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Streaming information comes from [JustWatch](https://www.justwatch.com/). Posters and pictures come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
