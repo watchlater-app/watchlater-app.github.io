@@ -26,7 +26,10 @@ beforeAll(async () => {
     }
     if (url.pathname.endsWith('/movie/404')) return json({}, 404)
     if (url.pathname.endsWith('/movie/500')) return json({}, 500)
-    if (url.pathname.endsWith('/movie/329865')) return json({ ...raw, genre_ids: undefined, genres: [{ id: 18 }], runtime: 116 })
+    if (url.pathname.endsWith('/movie/329865')) return json({ ...raw, genre_ids: undefined, genres: [{ id: 18 }], runtime: 116, vote_average: 7.614, vote_count: 900,
+      credits: { crew: [{ name: 'Denis Villeneuve', job: 'Director' }, { name: 'Someone', job: 'Editor' }], cast: Array.from({ length: 14 }, (_, i) => ({ name: `Actor ${i}`, character: i ? undefined : 'Louise', profile_path: i ? null : '/a.jpg' })) },
+      videos: { results: [{ site: 'Vimeo', type: 'Trailer', key: 'vimeo123' }, { site: 'YouTube', type: 'Clip', key: 'clip1234' }, { site: 'YouTube', type: 'Trailer', key: 'bad"key<>' }, { site: 'YouTube', type: 'Trailer', key: 'second_1' }, { site: 'YouTube', type: 'Trailer', key: 'offic-al1', official: true }] } })
+    if (url.pathname.endsWith('/tv/95396')) return json({ ...show, created_by: [{ name: 'Dan Erickson' }], vote_average: 9, vote_count: 3 })
     if (url.pathname.includes('/discover/')) return json({ results: [url.pathname.endsWith('/tv') ? { ...show, media_type: undefined, popularity: 9 } : { ...raw, media_type: undefined, popularity: 5 }] })
     return json({ results: [raw, { id: 1, media_type: 'person', name: 'Amy Adams' }, show] })
   })
@@ -89,6 +92,15 @@ test('popular titles come once, even when both pages have them', async () => {
 
 test('one title comes with its length', async () => {
   expect((await (await get('id=movie-329865')).json()).titles[0]).toMatchObject({ minutes: 116, genres: ['Drama'] })
+})
+
+test('one title comes with its people, trailer, score and day', async () => {
+  const { more } = await (await get('id=movie-329865')).json()
+  expect(more).toMatchObject({ by: ['Denis Villeneuve'], trailer: 'offic-al1', score: 7.6, released: '2016-11-10' })
+  expect(more.cast).toHaveLength(10)
+  expect(more.cast[0]).toEqual({ name: 'Actor 0', role: 'Louise', photo: '/a.jpg' })
+  // A series with almost no ratings, no cast and no day yet.
+  expect((await (await get('id=tv-95396')).json()).more).toEqual({ by: ['Dan Erickson'], cast: [], trailer: null, score: null, released: null })
 })
 
 test('bad questions and TMDB trouble get a clear answer', async () => {

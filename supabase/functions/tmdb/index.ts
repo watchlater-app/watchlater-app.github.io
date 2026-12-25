@@ -1,5 +1,5 @@
 // Asks TMDB for movies and series, so the TMDB token never reaches the browser. Only for people who are logged in.
-//   ?find=arrival   search      ?popular   this week's favourites      ?id=movie-329865   one title in full
+//   ?find=arrival   search      ?popular   this week's favourites      ?id=movie-329865   one title in full, with cast and trailer
 //   ?room=thriller   what is popular in one category
 //   ?watch=movie-329865   where to stream it, in every country (TMDB gets this from JustWatch)
 
@@ -33,6 +33,23 @@ function shape(raw: any, type: string) {
     overview: (raw.overview ?? '').slice(0, 700),
     poster: raw.poster_path ?? null,
     scene: raw.backdrop_path ?? null,
+  }
+}
+
+/** The people in it, the trailer, the score and the release day. */
+// deno-lint-ignore no-explicit-any
+function more(raw: any) {
+  const crew: { name: string; job: string }[] = raw.credits?.crew ?? []
+  const cast: { name: string; character?: string; profile_path: string | null }[] = raw.credits?.cast ?? []
+  const videos: { site: string; type: string; key: string; official?: boolean }[] = raw.videos?.results ?? []
+  const trailers = videos.filter((v) => v.site === 'YouTube' && v.type === 'Trailer' && /^[\w-]{6,20}$/.test(v.key))
+  const by: string[] = raw.created_by ? raw.created_by.map((p: { name: string }) => p.name) : crew.filter((p) => p.job === 'Director').map((p) => p.name)
+  return {
+    by: by.slice(0, 3),
+    cast: cast.slice(0, 10).map((p) => ({ name: p.name, role: p.character ?? '', photo: p.profile_path })),
+    trailer: (trailers.find((v) => v.official) ?? trailers[0])?.key ?? null,
+    score: raw.vote_count >= 50 ? Math.round(raw.vote_average * 10) / 10 : null,
+    released: raw.release_date || raw.first_air_date || null,
   }
 }
 
@@ -127,8 +144,8 @@ Deno.serve(async (req) => {
 
     const id = ask.get('id')?.match(/^(movie|tv)-(\d{1,9})$/)
     if (id) {
-      const found = await tmdb(`${id[1]}/${id[2]}`)
-      return found ? reply(200, { titles: [shape(found, id[1])] }) : reply(404, { error: 'Not found' })
+      const found = await tmdb(`${id[1]}/${id[2]}`, { append_to_response: 'credits,videos' })
+      return found ? reply(200, { titles: [shape(found, id[1])], more: more(found) }) : reply(404, { error: 'Not found' })
     }
     const find = ask.get('find')?.trim().slice(0, 100)
     if (find) {
