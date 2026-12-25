@@ -19,10 +19,15 @@ beforeAll(async () => {
     asked.push({ url, auth: new Headers(init.headers).get('authorization') })
     const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status })
     if (url.host === 'db.test') return person ? json(mayAsk) : json({}, 401)
-    if (url.pathname.endsWith('/watch/providers')) return json({ results: { JP: { link: 'https://tmdb.test/w', flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' }], ads: [{ provider_id: 9, provider_name: 'Tubi', logo_path: null }], rent: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' }] } } })
+    if (url.pathname.endsWith('/watch/providers')) {
+      const [netflix, tubi] = [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' }, { provider_id: 9, provider_name: 'Tubi', logo_path: null }]
+      const link = 'https://www.themoviedb.org/movie/1-a/watch'
+      return json(url.pathname.includes('/404/') ? {} : { results: { JP: { link: `${link}?locale=JP`, flatrate: [netflix], ads: [tubi], free: [tubi] }, KE: { link: `${link}?locale=KE`, flatrate: [netflix], rent: [netflix] } } })
+    }
     if (url.pathname.endsWith('/movie/404')) return json({}, 404)
     if (url.pathname.endsWith('/movie/500')) return json({}, 500)
     if (url.pathname.endsWith('/movie/329865')) return json({ ...raw, genre_ids: undefined, genres: [{ id: 18 }], runtime: 116 })
+    if (url.pathname.includes('/discover/')) return json({ results: [url.pathname.endsWith('/tv') ? { ...show, media_type: undefined, popularity: 9 } : { ...raw, media_type: undefined, popularity: 5 }] })
     return json({ results: [raw, { id: 1, media_type: 'person', name: 'Amy Adams' }, show] })
   })
   const file = '../supabase/functions/tmdb/index.ts'
@@ -46,11 +51,25 @@ test('someone who asks too often is told to wait, and TMDB is left alone', async
   expect(toTmdb()).toHaveLength(0)
 })
 
-test('where to watch lists each service once, and is empty for a country without any', async () => {
-  const at = async (q: string) => (await (await get(q)).json()).services
-  expect(await at('watch=movie-1&country=JP')).toEqual({ link: 'https://tmdb.test/w', free: [{ name: 'Tubi', logo: null }], stream: [{ name: 'Netflix', logo: '/n.jpg' }], rent: [], buy: [] })
-  expect(await at('watch=movie-1&country=KE')).toBeNull()
-  expect((await get('watch=movie-1&country=xx')).status).toBe(400)
+test('where to watch lists each service once per way, with its countries', async () => {
+  const { services } = await (await get('watch=movie-1')).json()
+  const netflix = { name: 'Netflix', logo: '/n.jpg' }
+  expect(services).toEqual({
+    link: 'https://www.themoviedb.org/movie/1-a/watch',
+    free: [{ name: 'Tubi', logo: null, countries: ['JP'] }],
+    stream: [{ ...netflix, countries: ['JP', 'KE'] }],
+    rent: [{ ...netflix, countries: ['KE'] }],
+    buy: [],
+  })
+  expect((await (await get('watch=movie-404')).json()).services).toEqual({ link: null, free: [], stream: [], rent: [], buy: [] })
+  expect((await get('watch=people-1')).status).toBe(400)
+})
+
+test('a category mixes movies and series, the most popular first', async () => {
+  const { titles } = await (await get('room=anime')).json()
+  expect(titles.map((t: { id: string }) => t.id)).toEqual(['tv-95396', 'movie-329865'])
+  expect(toTmdb().every((a) => a.url.searchParams.get('with_keywords') === '210024')).toBe(true)
+  for (const wrong of ['nothing', 'constructor', '__proto__']) expect((await get(`room=${wrong}`)).status).toBe(400)
 })
 
 test('search returns movies and series, never people, and never the token', async () => {

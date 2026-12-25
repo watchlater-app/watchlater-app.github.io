@@ -134,7 +134,7 @@ export function NightPage() {
   const title = !canAct ? (at!.over ? 'Two movies are left' : "You've crossed one out")
     : !changed && at?.done ? (step === 'suggest' ? (saved.length > 1 ? 'Your movies are on the table' : 'Your movie is on the table') : "You've voted")
     : { suggest: g.most === 1 ? 'Suggest a movie' : 'Suggest up to two movies', cut: 'Cross one out', vote: 'Now vote', done: '' }[step]
-  const hint = at?.over ? 'Both of them stay. Time to vote.' : at?.done && at.missing.length ? `${listNames(at.missing.map((p) => p.name))} ${at.missing.length > 1 ? "haven't" : "hasn't"} ${step === 'cut' ? 'crossed one out' : step === 'vote' ? 'voted' : 'suggested anything'} yet.`
+  const hint = at?.over ? 'Both of them stay. Time to vote.' : at?.done && at.missing.length ? `${at.missing.length > 3 ? `${at.missing.length} friends` : listNames(at.missing.map((p) => p.name))} ${at.missing.length > 1 ? "haven't" : "hasn't"} ${step === 'cut' ? 'crossed one out' : step === 'vote' ? 'voted' : 'suggested anything'} yet.`
     : { suggest: 'From your list and the shared list.', cut: 'Each person can remove one, until two movies are left.', vote: 'One each. You can change it until voting closes. A tie is settled by chance.', done: '' }[step]
 
   const offer = changed && chosen.length > 0 && canAct
@@ -148,7 +148,7 @@ export function NightPage() {
       {n && (
         <div className="catch-up glass" role="status">
           <small>Tonight, {w.now}</small>
-          <strong>{n.titles.length} {n.titles.length === 1 ? 'movie' : 'movies'} suggested{others.length > 0 && step !== 'suggest' ? `. ${listNames(others)} ${w.did}` : ''}.</strong>
+          <strong>{n.titles.length} {n.titles.length === 1 ? 'movie' : 'movies'} suggested{others.length > 0 && step !== 'suggest' ? `. ${others.length > 3 ? `${others.length} friends` : listNames(others)} ${w.did}` : ''}.</strong>
           <Seats g={g} n={n} />
           {n.undo && <button className="btn" disabled={busy} onClick={() => run('undo_move', { r: n.id })}>Undo, go back one step</button>}
         </div>

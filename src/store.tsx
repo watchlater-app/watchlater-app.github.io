@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from './auth'
-import { guessCountry } from './countries'
 import { byId, friends, isReal, ME, picksFor, remember, type Title } from './data'
 import { useAccountList, type Item, type List, type Status } from './list'
 import { popularTitles } from './tmdb'
@@ -31,8 +30,12 @@ interface Saved {
   vote: VoteState
   theme: 'system' | 'light' | 'dark'
   solid: boolean
-  /** Where this person watches, for streaming services. */
-  country: string
+  /** The services they pay for. */
+  services: string[]
+  text: 'normal' | 'large' | 'largest'
+  /** Less movement than the phone asks for. */
+  calm: boolean
+  hidePlots: boolean
 }
 
 const KEY = 'watchlater-preview-3'
@@ -46,7 +49,10 @@ const start: Saved = {
   vote: newVote,
   theme: 'system',
   solid: false,
-  country: guessCountry(),
+  services: [],
+  text: 'normal',
+  calm: false,
+  hidePlots: false,
 }
 
 const untouched = (s: Saved) => s.vote.step === 'suggest' && !s.vote.suggested.length
@@ -79,6 +85,8 @@ function useStoreValue() {
     if (s.theme === 'system') delete root.dataset.theme
     else root.dataset.theme = s.theme
     root.dataset.glass = s.solid ? 'off' : 'on'
+    root.dataset.text = s.text
+    root.dataset.calm = s.calm ? 'on' : 'off'
   }, [s])
 
   // Logged in, the table fills with this week's popular titles. Logged out, it goes back to the samples.
@@ -137,7 +145,7 @@ function useStoreValue() {
       resetVote: () => set(nextRound),
       setTheme: (theme: Saved['theme']) => patch({ theme }),
       setSolid: (solid: boolean) => patch({ solid }),
-      setCountry: (country: string) => patch({ country }),
+      setLook: (look: Partial<Pick<Saved, 'text' | 'calm' | 'hidePlots' | 'services'>>) => patch(look),
     }
   }, [s, id, account])
 }

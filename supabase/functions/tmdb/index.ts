@@ -1,6 +1,7 @@
 // Asks TMDB for movies and series, so the TMDB token never reaches the browser. Only for people who are logged in.
 //   ?find=arrival   search      ?popular   this week's favourites      ?id=movie-329865   one title in full
-//   ?watch=movie-329865&country=JP   where to stream it (TMDB gets this from JustWatch)
+//   ?room=thriller   what is popular in one category
+//   ?watch=movie-329865   where to stream it, in every country (TMDB gets this from JustWatch)
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -58,15 +59,52 @@ async function allowed(req: Request, isSearch: boolean): Promise<'yes' | 'too ma
   return (await res.json()) === true ? 'yes' : 'too many'
 }
 
+// The categories on the Search page. TMDB numbers them differently for movies and series, and has no number for anime, only a keyword.
+const ANIME = '210024'
+const rooms: Record<string, { movie?: Record<string, string>; tv?: Record<string, string> }> = {
+  thriller: { movie: { with_genres: '53' }, tv: { with_genres: '80,9648' } },
+  comedy: { movie: { with_genres: '35' }, tv: { with_genres: '35' } },
+  horror: { movie: { with_genres: '27' } },
+  scifi: { movie: { with_genres: '878' }, tv: { with_genres: '10765' } },
+  anime: { movie: { with_genres: '16', with_keywords: ANIME }, tv: { with_genres: '16', with_keywords: ANIME } },
+  animation: { movie: { with_genres: '16', without_keywords: ANIME }, tv: { with_genres: '16', without_keywords: ANIME } },
+  romance: { movie: { with_genres: '10749' } },
+  action: { movie: { with_genres: '28' }, tv: { with_genres: '10759' } },
+  drama: { movie: { with_genres: '18' }, tv: { with_genres: '18' } },
+  documentary: { movie: { with_genres: '99' }, tv: { with_genres: '99' } },
+}
+
+/** Popular titles of one category, movies and series mixed, leaving out the ones almost nobody has rated. */
+async function inRoom(name: string) {
+  const wanted = Object.entries(rooms[name])
+  const pages = await Promise.all(wanted.flatMap(([type, params]) => (wanted.length > 1 ? ['1'] : ['1', '2']).map(async (page) => {
+    const { results } = await tmdb(`discover/${type}`, { ...params, page, sort_by: 'popularity.desc', include_adult: 'false', 'vote_count.gte': name === 'documentary' || name === 'anime' ? '50' : '200' })
+    // deno-lint-ignore no-explicit-any
+    return results.map((raw: any) => ({ raw, type }))
+  })))
+  return pages.flat().sort((a, b) => b.raw.popularity - a.raw.popularity).map(({ raw, type }) => shape(raw, type))
+}
+
 interface Provider { provider_id: number; provider_name: string; logo_path: string | null }
 
-/** Where a title can be watched in one country, each service once, the cheapest way first. */
+/** Every service that has a title, each once per way to watch, with the countries it is in. */
 // deno-lint-ignore no-explicit-any
-function services(raw: any) {
-  const seen = new Set<number>()
-  const pick = (list: Provider[] = []) => list.filter((p) => !seen.has(p.provider_id) && seen.add(p.provider_id)).slice(0, 8).map((p) => ({ name: p.provider_name, logo: p.logo_path }))
-  if (!raw) return null
-  return { link: raw.link ?? null, free: pick([...(raw.free ?? []), ...(raw.ads ?? [])]), stream: pick(raw.flatrate), rent: pick(raw.rent), buy: pick(raw.buy) }
+function services(countries: Record<string, any> = {}) {
+  const all = Object.entries(countries)
+  const list = (...ways: string[]) => {
+    const found = new Map<number, { name: string; logo: string | null; countries: string[] }>()
+    for (const [country, offers] of all) {
+      for (const p of ways.flatMap((way) => (offers[way] ?? []) as Provider[])) {
+        const one = found.get(p.provider_id) ?? { name: p.provider_name, logo: p.logo_path, countries: [] }
+        if (!one.countries.includes(country)) one.countries.push(country)
+        found.set(p.provider_id, one)
+      }
+    }
+    return [...found.values()].sort((a, b) => b.countries.length - a.countries.length).slice(0, 60)
+  }
+  // TMDB's own page about it, the same for every country apart from the part after the question mark.
+  const link = all.find(([, offers]) => offers.link)?.[1].link.split('?')[0] ?? null
+  return { link, free: list('free', 'ads'), stream: list('flatrate'), rent: list('rent'), buy: list('buy') }
 }
 
 // deno-lint-ignore no-explicit-any
@@ -82,10 +120,9 @@ Deno.serve(async (req) => {
     if (may === 'too many') return reply(429, { error: 'Too many searches' })
 
     const watch = ask.get('watch')?.match(/^(movie|tv)-(\d{1,9})$/)
-    const country = ask.get('country') ?? ''
-    if (watch && /^[A-Z]{2}$/.test(country)) {
+    if (watch) {
       const found = await tmdb(`${watch[1]}/${watch[2]}/watch/providers`)
-      return reply(200, { services: services(found?.results?.[country]) })
+      return reply(200, { services: services(found?.results) })
     }
 
     const id = ask.get('id')?.match(/^(movie|tv)-(\d{1,9})$/)
@@ -98,12 +135,14 @@ Deno.serve(async (req) => {
       const { results } = await tmdb('search/multi', { query: find, include_adult: 'false' })
       return reply(200, { titles: watchable(results) })
     }
+    const room = ask.get('room')
+    if (room && Object.hasOwn(rooms, room)) return reply(200, { titles: await inRoom(room) })
     if (ask.has('popular')) {
       const pages = await Promise.all(['1', '2'].map((page) => tmdb('trending/all/week', { page })))
       const titles = watchable(pages.flatMap((p) => p.results))
       return reply(200, { titles: titles.filter((t, i) => titles.findIndex((x) => x.id === t.id) === i) })
     }
-    return reply(400, { error: 'Ask with find, popular or id' })
+    return reply(400, { error: 'Ask with find, room, popular, watch or id' })
   } catch (e) {
     console.error(e)
     return reply(502, { error: 'TMDB did not answer' })

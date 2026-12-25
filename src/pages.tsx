@@ -1,20 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Friends } from './Friends'
 import { byId, friends, groupName, isReal, ME, titles, type Title } from './data'
 import { useAuth } from './auth'
 import { useStore } from './store'
-import { AccountSettings, Country } from './Settings'
+import { Corridor, RoomHead, roomOf, rooms, type Room } from './Rooms'
+import { AccountSettings } from './Settings'
 import { Table } from './Table'
 import { useAct, useGroups, recent } from './groups'
 import { nightAction } from './GroupPages'
 import { listNames, standing } from './nightRules'
 import { NightTicket, SuggestTonight } from './NightPage'
 import { SampleTicket } from './Ticket'
-import { findTitles, fullTitle, popularTitles } from './tmdb'
+import { findTitles, fullTitle, popularTitles, roomTitles } from './tmdb'
 import { candidates } from './vote'
 import { WhereToWatch } from './WhereToWatch'
-import { Avatar, facts, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars, Wall } from './ui'
+import { Avatar, calm, facts, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars, Wall } from './ui'
 
 const everyone = [ME, ...friends.map((f) => f.id)]
 
@@ -26,7 +27,7 @@ const voteButton = { suggest: 'Join the vote', cut: 'Finish your vote', vote: 'F
 function useTurning(items: Title[], hold: boolean) {
   const [at, setAt] = useState(0)
   const [touched, setTouched] = useState(false)
-  const still = touched || hold || items.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const still = touched || hold || items.length < 2 || calm()
   useEffect(() => {
     if (still) return
     const timer = setInterval(() => { if (!document.hidden) setAt((n) => n + 1) }, 6000)
@@ -144,26 +145,29 @@ export function SampleHome() {
   )
 }
 
-interface Found { words: string; titles: Title[]; failed?: string }
+interface Found { key: string; titles: Title[]; failed?: string }
 
 /** Real results for people with an account, the samples for everyone else. */
-function useFound(words: string): { titles: Title[]; busy: boolean; failed: string; retry: () => void } {
+function useFound(words: string, room: Room | undefined): { titles: Title[]; busy: boolean; failed: string; retry: () => void } {
   const { id } = useAuth()
   const [found, setFound] = useState<Found>()
   const [tries, setTries] = useState(0)
+  const key = words || `room ${room}`
   useEffect(() => {
     if (!id) return
     let current = true
     const show = (f: Found) => { if (current) setFound(f) }
     // Waits for a short pause in the typing before asking.
     const timer = setTimeout(() => {
-      (words ? findTitles(words) : popularTitles()).then((titles) => show({ words, titles }), (e: Error) => show({ words, titles: [], failed: e.message }))
+      (words ? findTitles(words) : room ? roomTitles(room) : popularTitles()).then((titles) => show({ key, titles }), (e: Error) => show({ key, titles: [], failed: e.message }))
     }, words ? 350 : 0)
     return () => { current = false; clearTimeout(timer) }
-  }, [id, words, tries])
-  if (!id) return { titles: titles.filter((t) => `${t.title} ${t.genres.join(' ')}`.toLowerCase().includes(words.toLowerCase())), busy: false, failed: '', retry: () => {} }
-  return { titles: found?.titles ?? [], busy: found?.words !== words, failed: found?.failed ?? '', retry: () => { setFound(undefined); setTries((n) => n + 1) } }
+  }, [id, words, room, key, tries])
+  if (!id) return { titles: titles.filter((t) => (!room || !!words || t.genres.includes(rooms[room].genre)) && `${t.title} ${t.genres.join(' ')}`.toLowerCase().includes(words.toLowerCase())), busy: false, failed: '', retry: () => {} }
+  return { titles: found?.titles ?? [], busy: found?.key !== key, failed: found?.failed ?? '', retry: () => { setFound(undefined); setTries((n) => n + 1) } }
 }
+
+const sampleRooms = (Object.keys(rooms) as Room[]).filter((r) => titles.some((t) => t.genres.includes(rooms[r].genre)))
 
 export function Search() {
   const { id } = useAuth()
@@ -171,9 +175,14 @@ export function Search() {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const words = q.trim()
+  const room = words ? undefined : roomOf(params.get('room'))
   const [kind, setKind] = useState<'All' | Title['kind']>('All')
-  const all = useFound(words)
-  const found = all.titles.filter((t) => kind === 'All' || t.kind === kind)
+  const all = useFound(words, room)
+  const { pool = [] } = useStore()
+  // Some rooms only have movies, so there is nothing to choose there.
+  const choice = !room || (all.titles.some((t) => t.kind === 'Movie') && all.titles.some((t) => t.kind === 'Series'))
+  const found = all.titles.filter((t) => !choice || kind === 'All' || t.kind === kind)
+  const enter = (next?: Room) => { setKind('All'); setParams(next ? { room: next } : {}); scrollTo({ top: 0 }) }
   const label = id ? 'Movie or series' : 'Title or genre'
   return (
     <>
@@ -184,17 +193,18 @@ export function Search() {
         <span className="sr">{label}</span>
         <input type="search" value={q} onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })} placeholder={label} />
       </label>
-      <div className="chips" role="group" aria-label="Type">
+      {!words && (room ? <RoomHead room={room} popular={pool} onLeave={() => enter()} /> : <Corridor popular={pool} only={id ? undefined : sampleRooms} onOpen={enter} />)}
+      {choice && <div className="chips" role="group" aria-label="Type">
         {(['All', 'Movie', 'Series'] as const).map((k) => (
           <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'Movie' ? 'Movies' : k}</button>
         ))}
-      </div>
+      </div>}
       {!id && <p className="empty">These are {titles.length} samples. <Link to="/join">Create an account</Link> to search every movie and series.</p>}
-      {id && !words && !all.failed && <h2>Popular this week</h2>}
+      {id && !words && !room && !all.failed && <h2>Popular this week</h2>}
       <p className="sr" role="status">{all.busy ? 'Searching' : `${found.length} found`}</p>
       {all.failed && !all.busy ? <p className="problem">{all.failed} <button className="quiet inline" onClick={all.retry}>Try again</button></p>
-        : found.length ? <div className={`grid ${all.busy ? 'busy' : ''}`}>{found.map((t) => <PosterLink key={t.id} t={t} note={id && <span><b>{t.title}</b><br />{[t.year, t.kind === 'Series' && 'Series'].filter(Boolean).join(', ')}</span>} />)}</div>
-        : <p className="empty">{all.busy ? 'Searching…' : `No ${kind === 'All' ? 'title' : kind.toLowerCase()} matches “${words}”.`}</p>}
+        : found.length ? <div key={room} className={`grid ${all.busy ? 'busy' : ''} ${room ? 'lit' : ''}`} style={room && { '--light': rooms[room].light } as CSSProperties}>{found.map((t) => <PosterLink key={t.id} t={t} note={id && <span><b>{t.title}</b><br />{[t.year, t.kind === 'Series' && 'Series'].filter(Boolean).join(', ')}</span>} />)}</div>
+        : <p className="empty">{all.busy ? 'Searching…' : words ? `No ${kind === 'All' ? 'title' : kind.toLowerCase()} matches “${words}”.` : 'Nothing here right now.'}</p>}
     </>
   )
 }
@@ -212,6 +222,13 @@ function useTitle(titleId: string) {
     return () => { current = false }
   }, [missing, titleId])
   return { t: (full?.id === titleId && full.t) || known, waiting: missing && full?.id !== titleId }
+}
+
+function Plot({ t }: { t: Title }) {
+  const { hidePlots } = useStore()
+  const [open, setOpen] = useState(!hidePlots)
+  if (!t.overview) return <p className="overview">No description yet.</p>
+  return open ? <p className="overview">{t.overview}</p> : <button className="quiet plot" onClick={() => setOpen(true)}>Show the plot</button>
 }
 
 export function TitlePage() {
@@ -254,7 +271,7 @@ export function TitlePage() {
           </button>
           {id && <SuggestTonight t={t} />}
         </div>
-        <p className="overview">{t.overview || 'No description yet.'}</p>
+        <Plot key={t.id} t={t} />
         {id && isReal(t.id) && <WhereToWatch id={t.id} />}
         <h2>Your rating</h2>
         <Stars value={item?.rating ?? 0} onRate={(n) => { if (!s.loading) s.rate(t, n) }} label={`Rate ${t.title}`} />
@@ -330,13 +347,19 @@ export function Me() {
         <div className="actions"><Link className="btn main" to="/join">Create account</Link><Link className="btn" to="/login">Log in</Link></div>
       )}
       {id && <Friends id={id} />}
-      {id && me && <section><h2>Your account</h2><AccountSettings me={me} /><Country label="Where you watch" /></section>}
+      {id && me && <section><h2>Your account</h2><AccountSettings me={me} /></section>}
       <h2>Watched</h2>
       {s.watched.length ? <div className="grid">{s.watched.map((t) => <PosterLink key={t.id} t={t} note={stars(t) ? <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span> : 'Not rated'} />)}</div> : <p className="empty">{s.loading ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
       <h2>Look</h2>
       <div className="chips" role="group" aria-label="Colours">
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as phone', dark: 'Dark', light: 'Light' }[k]}</button>)}
       </div>
+      <h3>Text size</h3>
+      <div className="chips sizes" role="group" aria-label="Text size">
+        {(['normal', 'large', 'largest'] as const).map((k) => <button key={k} aria-pressed={s.text === k} onClick={() => s.setLook({ text: k })}><span aria-hidden="true">A</span>{{ normal: 'Normal', large: 'Large', largest: 'Largest' }[k]}</button>)}
+      </div>
+      <label className="line switch"><span>Hide plots<small>Descriptions stay closed until you tap them</small></span><input type="checkbox" role="switch" checked={s.hidePlots} onChange={(e) => s.setLook({ hidePlots: e.target.checked })} /></label>
+      <label className="line switch"><span>Less movement<small>Nothing slides or bounces</small></span><input type="checkbox" role="switch" checked={s.calm} onChange={(e) => s.setLook({ calm: e.target.checked })} /></label>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
       <p className="empty">{id ? 'Your list and ratings are saved to your account. Only you can see them.' : `${groupName} is a sample. Without an account, your list is saved only in this browser.`}</p>
       <p className="credit"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" />Posters and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>

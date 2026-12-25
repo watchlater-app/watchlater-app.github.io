@@ -4,7 +4,7 @@ import { byId, friends, groupName, ME, type Title } from './data'
 import { useStore } from './store'
 import { Table } from './Table'
 import { SampleTicket } from './Ticket'
-import { Avatar, Glow, person, Poster, Scene } from './ui'
+import { Avatar, calm, Glow, person, Poster, Scene } from './ui'
 import { afterCuts, candidates, MAX_NOMINATIONS, pickWinner, type ByMember } from './vote'
 
 const heads = {
@@ -25,7 +25,6 @@ function friendCuts(all: string[], picks: ByMember<string[]>): ByMember<string> 
 }
 
 const known = (ids: string[]) => ids.map(byId).filter((t): t is Title => !!t)
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** The vote with the sample club, for people looking around without an account. */
 export function SampleVote() {

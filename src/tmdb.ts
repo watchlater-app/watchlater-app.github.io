@@ -27,7 +27,9 @@ function once<T>(key: string, get: () => Promise<T>) {
 /** This week's favourites. */
 export const popularTitles = () => once('popular', () => askTitles({ popular: '1' }))
 
-export interface Service { name: string; logo: string | null }
+/** What is popular in one category, such as thriller or anime. */
+export const roomTitles = (room: string) => once(`room ${room}`, () => askTitles({ room }))
+
+export interface Service { name: string; logo: string | null; countries: string[] }
 export interface Services { link: string | null; free: Service[]; stream: Service[]; rent: Service[]; buy: Service[] }
-export const whereToWatch = (id: string, country: string) =>
-  once(`${id} ${country}`, async () => (await ask<{ services: Services | null }>({ watch: id, country })).services)
+export const whereToWatch = (id: string) => once(`watch ${id}`, async () => (await ask<{ services: Services }>({ watch: id })).services)

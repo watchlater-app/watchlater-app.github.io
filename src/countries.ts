@@ -1,14 +1,16 @@
-// The countries TMDB has streaming information for, most of them at least.
-const codes = 'AE AR AT AU BE BG BR CA CH CL CO CZ DE DK EC EE EG ES FI FR GB GH GR HK HR HU ID IE IL IN IS IT JP KE KR LT LV MA MX MY MZ NG NL NO NZ PE PH PK PL PT RO RS RU SA SE SG SI SK TH TN TR TW TZ UG US VE ZA ZM'.split(' ')
 const names = new Intl.DisplayNames(['en'], { type: 'region' })
-
 export const countryName = (code: string) => names.of(code) ?? code
-export const countries = codes.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name))
 
 // The phone's language says little about where someone is, so the clock is asked first.
 const clocks: Record<string, string> = { 'Asia/Tokyo': 'JP', 'Africa/Nairobi': 'KE', 'Africa/Kampala': 'UG', 'Africa/Dar_es_Salaam': 'TZ', 'Africa/Johannesburg': 'ZA', 'Africa/Lagos': 'NG', 'Europe/London': 'GB' }
 
+/** Only used to put services from around here first, so a wrong guess hides nothing. */
 export function guessCountry(clock = Intl.DateTimeFormat().resolvedOptions().timeZone, language = navigator.language) {
-  const region = language.split('-').at(-1)!
-  return clocks[clock] ?? (codes.includes(region) ? region : 'US')
+  return clocks[clock] ?? new Intl.Locale(language).region ?? ''
+}
+
+/** "JP", "JP KE", "JP +13", or "14 countries". The one around here is always named. */
+export function countryTag(countries: string[], here: string) {
+  if (countries.length < 3) return [...countries].sort((a, b) => Number(b === here) - Number(a === here)).join(' ')
+  return countries.includes(here) ? `${here} +${countries.length - 1}` : `${countries.length} countries`
 }

@@ -41,6 +41,9 @@ function Shapes({ art, c }: { art: Art; c: [string, string, string] }) {
   }
 }
 
+/** True when this person or their phone asks for less movement. */
+export const calm = () => document.documentElement.dataset.calm === 'on' || matchMedia('(prefers-reduced-motion: reduce)').matches
+
 const hide = (e: SyntheticEvent<HTMLImageElement>) => { e.currentTarget.hidden = true }
 
 /** The real poster, over a drawn one that shows while it loads or if it can't. */

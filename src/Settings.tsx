@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth, type Profile } from './auth'
-import { countries } from './countries'
 import { Colours, Faces, Password } from './Door'
-import { useStore } from './store'
 
 /** Your name, character and password. Closed until you need them. */
 export function AccountSettings({ me }: { me: Profile }) {
@@ -52,14 +50,5 @@ export function AccountSettings({ me }: { me: Profile }) {
         <p className="empty">Write it down somewhere safe. A forgotten password can't be reset yet.</p>
       </details>
     </>
-  )
-}
-
-export function Country({ label }: { label: string }) {
-  const { country, setCountry } = useStore()
-  return (
-    <label className="country"><span>{label}</span>
-      <select value={country} onChange={(e) => setCountry(e.target.value)}>{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
-    </label>
   )
 }
