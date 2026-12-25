@@ -1,0 +1,74 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { explain } from './authErrors'
+import { supabase } from './supabase'
+
+export const seatColors = { amber: '#d9ad65', coral: '#e58f7b', blue: '#7ca6c7', sage: '#9cc29a', lavender: '#b9a5dc' }
+export type SeatColor = keyof typeof seatColors
+export interface Profile { name: string; color: SeatColor }
+
+const GUEST = 'watchlater-guest'
+
+/** What the person typed when they signed up. It covers the moment before the saved profile arrives. */
+function typed(user: User): Profile {
+  const { name, color } = user.user_metadata
+  return { name: String(name || 'Friend'), color: color in seatColors ? color : 'amber' }
+}
+
+function useAuthValue() {
+  const [user, setUser] = useState<User | null>()
+  const [saved, setSaved] = useState<Profile & { id: string }>()
+  const [guest, setGuest] = useState(() => localStorage.getItem(GUEST) === '1')
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  const id = user?.id
+  useEffect(() => {
+    if (!id) return
+    let current = true
+    supabase.from('profiles').select('id, name, color').eq('id', id).maybeSingle().then(({ data }) => {
+      if (current && data) setSaved(data)
+    })
+    return () => { current = false }
+  }, [id])
+
+  return {
+    /** False until we know whether someone is logged in. */
+    ready: user !== undefined,
+    me: user ? (saved?.id === user.id ? saved : typed(user)) : null,
+    id,
+    email: user?.email,
+    guest,
+    lookAround: () => { localStorage.setItem(GUEST, '1'); setGuest(true) },
+    /** Returns an error to show, 'confirm' if an email link must be opened first, or nothing. */
+    signUp: async (profile: Profile, email: string, password: string) => {
+      const { data, error } = await supabase.auth.signUp({ email, password, options: { data: profile } })
+      if (error) return explain(error)
+      return data.session ? undefined : 'confirm'
+    },
+    logIn: async (email: string, password: string) => {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      return error ? explain(error) : undefined
+    },
+    logOut: async () => {
+      localStorage.removeItem(GUEST)
+      setGuest(false)
+      await supabase.auth.signOut({ scope: 'local' })
+    },
+  }
+}
+
+const Auth = createContext<ReturnType<typeof useAuthValue> | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  return <Auth.Provider value={useAuthValue()}>{children}</Auth.Provider>
+}
+
+export function useAuth() {
+  const a = useContext(Auth)
+  if (!a) throw new Error('useAuth needs AuthProvider')
+  return a
+}
