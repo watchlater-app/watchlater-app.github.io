@@ -19,6 +19,8 @@ begin
     where f.accepted and ((f.from_id = me and f.to_id = friend) or (f.from_id = friend and f.to_id = me))
   ) then raise exception 'not_friends'; end if;
   if not public.good_title(t) then raise exception 'bad_title'; end if;
+  -- One at a time per person, so many at the same moment can't slip past the limit.
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
   if (select count(*) from public.tips s where s.from_id = me and s.sent_at > now() - interval '1 day') >= 50 then raise exception 'too_many_today'; end if;
   -- An old one starts again as new. Otherwise sending it again only changes the note, whatever the answer was,
   -- so nobody can find out about a "no" this way.
