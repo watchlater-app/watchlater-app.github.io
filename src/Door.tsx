@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { newReset, seatColors, sendCode, useAuth, type Profile, type SeatColor } from './auth'
 import { titles } from './data'
+import { meant } from './emailTypo'
 import { Face, faces, type FaceName } from './Face'
 import { Glow, Icon, Wall } from './ui'
 
@@ -67,11 +68,22 @@ export function Password({ isNew = false, id = 'password', label = 'Password', v
   )
 }
 
-function Email({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function Email({ isNew = false, id = 'email', label = 'Email', value, onChange }: { isNew?: boolean; id?: string; label?: string; value: string; onChange: (v: string) => void }) {
+  const better = isNew ? meant(value) : undefined
   return (
     <div className="labelled">
-      <label htmlFor="email">Email</label>
-      <div className="field"><input id="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="username" value={value} onChange={(e) => onChange(e.target.value)} required /></div>
+      <label htmlFor={id}>{label}</label>
+      <div className="field"><input id={id} type="email" inputMode="email" autoCapitalize="none" autoComplete={id === 'email' ? 'username' : 'off'} value={value} onChange={(e) => onChange(e.target.value)} required /></div>
+      <div role="status">{better && <button type="button" className="quiet left" onClick={() => onChange(better)}>Did you mean {better}?</button>}</div>
+    </div>
+  )
+}
+
+export function Code({ id = 'code', label = 'Code from the email', value, onChange }: { id?: string; label?: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="labelled">
+      <label htmlFor={id}>{label}</label>
+      <div className="field"><input id={id} value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 8))} required pattern="[0-9]{8}" title="8 numbers" inputMode="numeric" autoComplete="one-time-code" /></div>
     </div>
   )
 }
@@ -161,7 +173,7 @@ export function Join() {
     <Door ticket={ticket} back={() => setStep('seat')}>
       <h1>How you'll log in</h1>
       <form onSubmit={submit}>
-        <Email value={email} onChange={setEmail} />
+        <Email isNew value={email} onChange={setEmail} />
         <Password isNew value={password} onChange={setPassword} />
         {problem && <p className="problem" role="alert">{problem}</p>}
         <button className="btn main wide" aria-disabled={busy}>{busy ? 'Creating your account…' : 'Create account'}</button>
@@ -224,10 +236,7 @@ export function Forgot() {
       <p>If {email.trim()} has an account, a code is on its way. It works for one hour. Look in spam too.</p>
       <form onSubmit={save.submit}>
         <input className="sr" type="email" value={email} autoComplete="username" readOnly tabIndex={-1} aria-hidden="true" />
-        <div className="labelled">
-          <label htmlFor="code">Code from the email</label>
-          <div className="field"><input id="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} required pattern="[0-9]{8}" title="8 numbers" inputMode="numeric" autoComplete="one-time-code" /></div>
-        </div>
+        <Code value={code} onChange={setCode} />
         <Password isNew label="New password" value={password} onChange={setPassword} />
         {save.problem && <p className="problem" role="alert">{save.problem}</p>}
         <button className="btn main wide" aria-disabled={save.busy}>{save.busy ? 'Saving…' : 'Save and log in'}</button>

@@ -135,6 +135,7 @@ function useStoreValue() {
       blank: account.blank,
       trouble: account.trouble,
       reload: account.reload,
+      putBack: account.putMany,
       setStatus: (t: Title, status: Status | null) => put(t, status && { ...items[t.id], title: t, status }),
       /** Zero takes the stars away. */
       rate: (t: Title, rating: number) => put(t, { title: t, status: rating ? 'watched' : items[t.id]?.status ?? 'watched', rating: rating || undefined }),

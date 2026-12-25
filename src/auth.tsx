@@ -158,6 +158,20 @@ function useAuthValue() {
       const { error } = await supabase.auth.updateUser({ password, current_password: old })
       return error ? explain(error) : undefined
     },
+    /** Sends one code to the old email and one to the new one. Asks for the password first. */
+    askNewEmail: async (email: string, password: string) => {
+      const check = await supabase.auth.signInWithPassword({ email: user!.email!, password })
+      if (check.error) return check.error.code === 'invalid_credentials' ? 'That password is wrong.' : explain(check.error)
+      const { error } = await supabase.auth.updateUser({ email })
+      if (!error) return
+      if (error.code === 'over_email_send_rate_limit') return 'Too many codes were sent. Wait a few minutes, then try again.'
+      return error.code === 'email_exists' ? 'That email already has an account.' : error.code === 'email_address_not_authorized' ? "We can't send emails right now. Try again later." : explain(error)
+    },
+    /** Checks the code sent to one of the two. The email changes once both are right. */
+    proveEmail: async (email: string, code: string) => {
+      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email_change' })
+      return error ? explain(error) : undefined
+    },
     /** Deletes the account for good. Asks for the password first, like changing it. */
     deleteAccount: async (password: string) => {
       const check = await supabase.auth.signInWithPassword({ email: user!.email!, password })

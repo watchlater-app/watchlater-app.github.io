@@ -94,8 +94,24 @@ export function useAccountList(id: string | undefined) {
     })
   }
 
+  /** Puts back many at once. What is on the list already stays as it is. Returns how many were added, or nothing if it failed. */
+  async function putMany(all: Item[]): Promise<number | undefined> {
+    if (!id) return
+    await queue.current
+    const fresh = all.filter((x) => !sure.current[x.title.id])
+    // Oldest first, so the newest end up on top again.
+    const parts: Item[][] = []
+    for (let i = 0; i < fresh.length; i += 200) parts.unshift(fresh.slice(i, i + 200))
+    for (const part of parts) {
+      const { error } = await supabase.from('list_items').upsert(part.map((x) => ({ title_id: x.title.id, title: x.title, status: x.status, rating: x.rating ?? null })), { onConflict: 'user_id,title_id', ignoreDuplicates: true })
+      if (error) { await load(); return }
+    }
+    await load()
+    return fresh.length
+  }
+
   const reload = useCallback(() => load(), [load])
   const loading = !!id && state?.owner !== id
   /** While loading nothing can be changed. Blank means there isn't even an older list to show. */
-  return { items, loading, blank: loading && !last, trouble: id ? trouble : '', reload, put }
+  return { items, loading, blank: loading && !last, trouble: id ? trouble : '', reload, put, putMany }
 }
