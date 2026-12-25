@@ -159,8 +159,9 @@ Deno.serve(async (req) => {
     }
     const find = ask.get('find')?.trim().slice(0, 100)
     if (find) {
-      const { results } = await tmdb('search/multi', { query: find, include_adult: 'false' })
-      return reply(200, { titles: watchable(results) })
+      // Names like "It" fill the first page, and people take up places on it too.
+      const pages = await Promise.all(['1', '2', '3'].map((page) => tmdb('search/multi', { query: find, include_adult: 'false', page })))
+      return reply(200, { titles: once(watchable(pages.flatMap((p) => p?.results ?? []))) })
     }
     const room = ask.get('room')
     if (room && Object.hasOwn(rooms, room)) return reply(200, { titles: await inRoom(room) })
