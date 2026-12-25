@@ -233,7 +233,7 @@ function Manage({ g }: { g: GroupState }) {
         <div key={p.id} className="line">
           <span className="who"><Avatar id={p.id} />{person(p.id).name}{p.id === g.owner && <small className="hint">owner</small>}</span>
           {owner && p.id !== ME && (sure === p.id
-            ? <span className="pair"><button className="btn danger" disabled={busy} onClick={() => done(run('leave_group', { g: g.id, who: p.id }), `${p.name} was removed.`)}>Remove {p.name}</button><button className="btn" onClick={() => setSure('')}>Keep</button></span>
+            ? <span className="pair"><button className="btn danger" disabled={busy} onClick={() => done(run('leave_group', { g: g.id, who: p.id }), `${p.name} was removed, and the old invite link stopped working.`)}>Remove {p.name}</button><button className="btn" onClick={() => setSure('')}>Keep</button></span>
             : <button className="btn" aria-label={`Remove ${p.name}`} onClick={() => setSure(p.id)}>Remove</button>)}
         </div>
       ))}
