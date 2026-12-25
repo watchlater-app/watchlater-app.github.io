@@ -64,6 +64,9 @@ function App() {
   )
 }
 
+// Another site could put this page inside its own and trick people into pressing things. There it only shows a link.
+const inside = window.top !== window.self
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><HashRouter><AuthProvider><StoreProvider><GroupsProvider><App /></GroupsProvider></StoreProvider></AuthProvider></HashRouter></StrictMode>,
+  inside ? <p className="empty"><a href={window.location.href} target="_blank" rel="noreferrer">Open WatchLater</a></p>
+    : <StrictMode><HashRouter><AuthProvider><StoreProvider><GroupsProvider><App /></GroupsProvider></StoreProvider></AuthProvider></HashRouter></StrictMode>,
 )
