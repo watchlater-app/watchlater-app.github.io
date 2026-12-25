@@ -1,0 +1,63 @@
+import { useState, type FormEvent } from 'react'
+import { useAuth, type Profile } from './auth'
+import { countries } from './countries'
+import { Colours, Password } from './Door'
+import { useStore } from './store'
+
+/** Your name, colour and password. Closed until you need them. */
+export function AccountSettings({ me }: { me: Profile }) {
+  const { saveProfile, changePassword } = useAuth()
+  const [name, setName] = useState(me.name)
+  const [color, setColor] = useState(me.color)
+  const [old, setOld] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState({ about: '', text: '', bad: false })
+
+  async function send(e: FormEvent, about: string, work: () => Promise<string | undefined>, good: string) {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    const problem = await work()
+    setBusy(false)
+    setSaid({ about, text: problem ?? good, bad: !!problem })
+    return !problem
+  }
+  const answer = (about: string) => said.about === about && <p className={said.bad ? 'problem' : 'said'} role="status">{said.text}</p>
+
+  return (
+    <>
+      <details className="manage">
+        <summary>Name and colour</summary>
+        <form onSubmit={(e) => send(e, 'profile', () => saveProfile({ name: name.trim(), color }), 'Saved. Your friends see it too.')}>
+          <div className="labelled">
+            <label htmlFor="my-name">The name your friends see</label>
+            <div className="field"><input id="my-name" value={name} onChange={(e) => setName(e.target.value)} required pattern=".*\S.*" maxLength={24} autoComplete="given-name" /></div>
+          </div>
+          <Colours value={color} onChange={setColor} />
+          <button className="btn main save" disabled={busy || !name.trim() || (name.trim() === me.name && color === me.color)}>Save</button>
+        </form>
+        {answer('profile')}
+      </details>
+      <details className="manage">
+        <summary>Change password</summary>
+        <form onSubmit={async (e) => { if (await send(e, 'password', () => changePassword(old, password), 'Your password is changed.')) { setOld(''); setPassword('') } }}>
+          <Password id="old-password" label="Current password" value={old} onChange={setOld} />
+          <Password isNew id="new-password" label="New password" value={password} onChange={setPassword} />
+          <button className="btn main save" disabled={busy}>Change password</button>
+        </form>
+        {answer('password')}
+        <p className="empty">Write it down somewhere safe. A forgotten password can't be reset yet.</p>
+      </details>
+    </>
+  )
+}
+
+export function Country({ label }: { label: string }) {
+  const { country, setCountry } = useStore()
+  return (
+    <label className="country"><span>{label}</span>
+      <select value={country} onChange={(e) => setCountry(e.target.value)}>{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
+    </label>
+  )
+}

@@ -53,6 +53,20 @@ function useAuthValue() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       return error ? explain(error) : undefined
     },
+    /** Changes the name and colour friends see. */
+    saveProfile: async (profile: Profile) => {
+      if (!id) return
+      const { error } = await supabase.from('profiles').update(profile).eq('id', id)
+      if (error) return "That wasn't saved. Check your internet and try again."
+      setSaved({ id, ...profile })
+    },
+    /** Asks for the old password first, so a phone left open can't lock its owner out. */
+    changePassword: async (old: string, password: string) => {
+      const check = await supabase.auth.signInWithPassword({ email: user!.email!, password: old })
+      if (check.error) return check.error.code === 'invalid_credentials' ? 'Your current password is wrong.' : explain(check.error)
+      const { error } = await supabase.auth.updateUser({ password, current_password: old })
+      return error ? explain(error) : undefined
+    },
     logOut: async () => {
       localStorage.removeItem(GUEST)
       setGuest(false)

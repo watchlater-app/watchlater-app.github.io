@@ -276,6 +276,18 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 .colours label:has(:checked) { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
 .colours label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 8px; }
 .problem { margin-top: 1rem; padding: 0.75rem 0.875rem; border-radius: 0.875rem; background: var(--raised); border: 1px solid var(--danger); }
+.country { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; font-weight: 600; }
+.country select { min-height: 2.75rem; max-width: 70%; padding: 0 0.75rem; appearance: none; padding-right: 2.25rem; border-radius: 0.875rem; border: 1px solid var(--edge); background: var(--raised); color: var(--text); font: inherit; }
+.country { position: relative; }
+.country::after { content: ''; position: absolute; right: 1rem; width: 0.5rem; height: 0.5rem; border: solid var(--text); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); pointer-events: none; }
+.ways h3 { margin: 0.875rem 0 0.5rem; font-size: 0.938rem; font-weight: 600; color: var(--muted); }
+.ways ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ways li { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.25rem 0.75rem 0.25rem 0.25rem; border-radius: 0.75rem; background: var(--raised); border: 1px solid var(--edge); font-size: 0.938rem; }
+.ways li:not(:has(img)) { padding-left: 0.75rem; }
+.ways img { width: 2rem; height: 2rem; border-radius: 0.5rem; }
+.source { margin-top: 0.75rem; font-size: 0.813rem; color: var(--muted); }
+.save { margin-top: 1.25rem; }
+.manage + .manage { margin-top: 0.25rem; }
 .catch-up { border-radius: 1rem; padding: 0.875rem 1rem; margin: 0.25rem 0 1.25rem; }
 .catch-up small, .edge-note { font-size: 0.875rem; font-weight: 600; }
 .catch-up strong { display: block; font-weight: 600; }

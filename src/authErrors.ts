@@ -4,6 +4,7 @@ export function explain(error: { code?: string; status?: number }): string {
     case 'invalid_credentials': return 'Email or password is wrong.'
     case 'user_already_exists':
     case 'email_exists': return 'That email already has an account. Log in instead.'
+    case 'same_password': return 'That is already your password.'
     case 'weak_password': return 'That password is too easy to guess. Try a longer one.'
     case 'email_address_invalid':
     case 'validation_failed': return "That email address doesn't look right."

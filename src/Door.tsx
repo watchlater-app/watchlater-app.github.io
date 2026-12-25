@@ -50,13 +50,13 @@ export function Welcome() {
   )
 }
 
-function Password({ isNew = false, value, onChange }: { isNew?: boolean; value: string; onChange: (v: string) => void }) {
+export function Password({ isNew = false, id = 'password', label = 'Password', value, onChange }: { isNew?: boolean; id?: string; label?: string; value: string; onChange: (v: string) => void }) {
   const [shown, setShown] = useState(false)
   return (
     <div className="labelled">
-      <label htmlFor="password">Password</label>
+      <label htmlFor={id}>{label}</label>
       <div className="field">
-        <input id="password" type={shown ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} required minLength={isNew ? 8 : undefined} autoComplete={isNew ? 'new-password' : 'current-password'} aria-describedby={isNew ? 'password-hint' : undefined} />
+        <input id={id} type={shown ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} required minLength={isNew ? 8 : undefined} autoComplete={isNew ? 'new-password' : 'current-password'} aria-describedby={isNew ? 'password-hint' : undefined} />
         <button type="button" className="show" aria-pressed={shown} aria-label="Show password" onClick={() => setShown(!shown)}><Icon name="eye" /></button>
       </div>
       {isNew && <small id="password-hint">At least 8 characters</small>}
@@ -90,6 +90,17 @@ function useSubmit(send: () => Promise<string | undefined>, done: () => void) {
   return { busy, problem, submit }
 }
 
+export function Colours({ value, onChange }: { value: SeatColor; onChange: (c: SeatColor) => void }) {
+  return (
+    <fieldset className="colours">
+      <legend>Your colour</legend>
+      {(Object.keys(seatColors) as SeatColor[]).map((c) => (
+        <label key={c} style={{ background: seatColors[c] }}><input type="radio" name="colour" checked={c === value} onChange={() => onChange(c)} /><span className="sr">{c}</span></label>
+      ))}
+    </fieldset>
+  )
+}
+
 export function Join() {
   const { signUp } = useAuth()
   const go = useNavigate()
@@ -120,12 +131,7 @@ export function Join() {
             <label htmlFor="name">The name your friends will see</label>
             <div className="field"><input id="name" value={name} onChange={(e) => setName(e.target.value)} required pattern=".*\S.*" title="Type at least one letter" maxLength={24} autoComplete="given-name" enterKeyHint="next" /></div>
           </div>
-          <fieldset className="colours">
-            <legend>Your colour</legend>
-            {(Object.keys(seatColors) as SeatColor[]).map((c) => (
-              <label key={c} style={{ background: seatColors[c] }}><input type="radio" name="colour" checked={c === color} onChange={() => setColor(c)} /><span className="sr">{c}</span></label>
-            ))}
-          </fieldset>
+          <Colours value={color} onChange={setColor} />
           <button className="btn main wide">Next</button>
         </form>
         <p className="other">Already have an account? <Link to="/login">Log in</Link></p>

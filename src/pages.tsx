@@ -4,6 +4,7 @@ import { Friends } from './Friends'
 import { byId, friends, groupName, isReal, ME, titles, type Title } from './data'
 import { useAuth } from './auth'
 import { useStore } from './store'
+import { AccountSettings, Country } from './Settings'
 import { Table } from './Table'
 import { useAct, useGroups, recent } from './groups'
 import { nightAction } from './GroupPages'
@@ -12,6 +13,7 @@ import { NightTicket, SuggestTonight } from './NightPage'
 import { SampleTicket } from './Ticket'
 import { findTitles, fullTitle, popularTitles } from './tmdb'
 import { candidates } from './vote'
+import { WhereToWatch } from './WhereToWatch'
 import { Avatar, facts, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars, Wall } from './ui'
 
 const everyone = [ME, ...friends.map((f) => f.id)]
@@ -142,10 +144,10 @@ export function SampleHome() {
   )
 }
 
-interface Found { words: string; titles: Title[]; failed?: boolean }
+interface Found { words: string; titles: Title[]; failed?: string }
 
 /** Real results for people with an account, the samples for everyone else. */
-function useFound(words: string): { titles: Title[]; busy: boolean; failed: boolean; retry: () => void } {
+function useFound(words: string): { titles: Title[]; busy: boolean; failed: string; retry: () => void } {
   const { id } = useAuth()
   const [found, setFound] = useState<Found>()
   const [tries, setTries] = useState(0)
@@ -155,12 +157,12 @@ function useFound(words: string): { titles: Title[]; busy: boolean; failed: bool
     const show = (f: Found) => { if (current) setFound(f) }
     // Waits for a short pause in the typing before asking.
     const timer = setTimeout(() => {
-      (words ? findTitles(words) : popularTitles()).then((titles) => show({ words, titles }), () => show({ words, titles: [], failed: true }))
+      (words ? findTitles(words) : popularTitles()).then((titles) => show({ words, titles }), (e: Error) => show({ words, titles: [], failed: e.message }))
     }, words ? 350 : 0)
     return () => { current = false; clearTimeout(timer) }
   }, [id, words, tries])
-  if (!id) return { titles: titles.filter((t) => `${t.title} ${t.genres.join(' ')}`.toLowerCase().includes(words.toLowerCase())), busy: false, failed: false, retry: () => {} }
-  return { titles: found?.titles ?? [], busy: found?.words !== words, failed: !!found?.failed, retry: () => { setFound(undefined); setTries((n) => n + 1) } }
+  if (!id) return { titles: titles.filter((t) => `${t.title} ${t.genres.join(' ')}`.toLowerCase().includes(words.toLowerCase())), busy: false, failed: '', retry: () => {} }
+  return { titles: found?.titles ?? [], busy: found?.words !== words, failed: found?.failed ?? '', retry: () => { setFound(undefined); setTries((n) => n + 1) } }
 }
 
 export function Search() {
@@ -190,7 +192,7 @@ export function Search() {
       {!id && <p className="empty">These are {titles.length} samples. <Link to="/join">Create an account</Link> to search every movie and series.</p>}
       {id && !words && !all.failed && <h2>Popular this week</h2>}
       <p className="sr" role="status">{all.busy ? 'Searching' : `${found.length} found`}</p>
-      {all.failed && !all.busy ? <p className="problem">Search didn't answer. Check your internet. <button className="quiet inline" onClick={all.retry}>Try again</button></p>
+      {all.failed && !all.busy ? <p className="problem">{all.failed} <button className="quiet inline" onClick={all.retry}>Try again</button></p>
         : found.length ? <div className={`grid ${all.busy ? 'busy' : ''}`}>{found.map((t) => <PosterLink key={t.id} t={t} note={id && <span><b>{t.title}</b><br />{[t.year, t.kind === 'Series' && 'Series'].filter(Boolean).join(', ')}</span>} />)}</div>
         : <p className="empty">{all.busy ? 'Searching…' : `No ${kind === 'All' ? 'title' : kind.toLowerCase()} matches “${words}”.`}</p>}
     </>
@@ -253,6 +255,7 @@ export function TitlePage() {
           {id && <SuggestTonight t={t} />}
         </div>
         <p className="overview">{t.overview || 'No description yet.'}</p>
+        {id && isReal(t.id) && <WhereToWatch id={t.id} />}
         <h2>Your rating</h2>
         <Stars value={item?.rating ?? 0} onRate={(n) => { if (!s.loading) s.rate(t, n) }} label={`Rate ${t.title}`} />
         {id ? <InGroup t={t} /> : <><h2>{groupName}</h2>
@@ -327,6 +330,7 @@ export function Me() {
         <div className="actions"><Link className="btn main" to="/join">Create account</Link><Link className="btn" to="/login">Log in</Link></div>
       )}
       {id && <Friends id={id} />}
+      {id && me && <section><h2>Your account</h2><AccountSettings me={me} /><Country label="Where you watch" /></section>}
       <h2>Watched</h2>
       {s.watched.length ? <div className="grid">{s.watched.map((t) => <PosterLink key={t.id} t={t} note={stars(t) ? <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span> : 'Not rated'} />)}</div> : <p className="empty">{s.loading ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
       <h2>Look</h2>

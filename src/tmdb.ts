@@ -2,19 +2,32 @@ import { remember, type Title } from './data'
 import { supabase } from './supabase'
 
 /** Asks our own server function, which asks TMDB. It only answers people who are logged in. */
-async function ask(params: Record<string, string>): Promise<Title[]> {
+async function ask<T>(params: Record<string, string>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(`tmdb?${new URLSearchParams(params)}`, { method: 'GET' })
-  if (error) throw error
-  remember(data.titles)
-  return data.titles
+  if (error) throw new Error(error.context?.status === 429 ? 'Too many searches. Wait a minute, then try again.' : "Search didn't answer. Check your internet.")
+  return data
 }
 
-export const findTitles = (words: string) => ask({ find: words })
-export const fullTitle = async (id: string) => (await ask({ id }))[0]
-
-let popular: Promise<Title[]> | undefined
-/** This week's favourites. Asked once per visit, and again only if that failed. */
-export function popularTitles() {
-  popular ??= ask({ popular: '1' }).catch((e) => { popular = undefined; throw e })
-  return popular
+async function askTitles(params: Record<string, string>) {
+  const { titles } = await ask<{ titles: Title[] }>(params)
+  remember(titles)
+  return titles
 }
+
+export const findTitles = (words: string) => askTitles({ find: words })
+export const fullTitle = async (id: string) => (await askTitles({ id }))[0]
+
+/** Keeps an answer for this visit, but forgets a failure so it can be tried again. */
+const kept = new Map<string, Promise<unknown>>()
+function once<T>(key: string, get: () => Promise<T>) {
+  if (!kept.has(key)) kept.set(key, get().catch((e) => { kept.delete(key); throw e }))
+  return kept.get(key) as Promise<T>
+}
+
+/** This week's favourites. */
+export const popularTitles = () => once('popular', () => askTitles({ popular: '1' }))
+
+export interface Service { name: string; logo: string | null }
+export interface Services { link: string | null; free: Service[]; stream: Service[]; rent: Service[]; buy: Service[] }
+export const whereToWatch = (id: string, country: string) =>
+  once(`${id} ${country}`, async () => (await ask<{ services: Services | null }>({ watch: id, country })).services)
