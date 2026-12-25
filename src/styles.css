@@ -162,7 +162,7 @@ button { cursor: pointer; }
 .hero > .scene { background: none; mask-image: linear-gradient(#000 45%, transparent 97%); -webkit-mask-image: linear-gradient(#000 45%, transparent 97%); }
 .hero > .scene img { transform-origin: 60% 30%; animation: appear 700ms ease-out, drift 18s ease-in-out infinite alternate; }
 :where(.hero > :not(.scene, .wall)) { position: relative; }
-.home-hero { min-height: 47.5rem; }
+.home-hero { min-height: 46rem; }
 .home-hero .table { margin-top: 1.5rem; }
 .home-hero > .scene { bottom: auto; height: 23rem; }
 .home-hero > .scene img { object-position: 50% 0; }
