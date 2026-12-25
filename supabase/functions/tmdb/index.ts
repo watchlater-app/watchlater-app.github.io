@@ -79,7 +79,8 @@ async function allowed(req: Request, isSearch: boolean): Promise<'yes' | 'too ma
 // The categories on the Search page. TMDB numbers them differently for movies and series, and has no number for anime, only a keyword.
 const ANIME = '210024'
 const rooms: Record<string, { movie?: Record<string, string>; tv?: Record<string, string> }> = {
-  thriller: { movie: { with_genres: '53' }, tv: { with_genres: '80,9648' } },
+  // TMDB has no thriller for series, only crime and mystery, which is mostly police shows.
+  thriller: { movie: { with_genres: '53' } },
   comedy: { movie: { with_genres: '35' }, tv: { with_genres: '35' } },
   horror: { movie: { with_genres: '27' } },
   scifi: { movie: { with_genres: '878' }, tv: { with_genres: '10765' } },
@@ -91,15 +92,22 @@ const rooms: Record<string, { movie?: Record<string, string>; tv?: Record<string
   documentary: { movie: { with_genres: '99' }, tv: { with_genres: '99' } },
 }
 
+/** TMDB can put the same title on two pages. */
+const once = <T extends { id: string }>(titles: T[]) => titles.filter((t, i) => titles.findIndex((x) => x.id === t.id) === i)
+
+/** News, reality and talk shows, which TMDB also calls comedy or drama. */
+const SHOWS = [10763, 10764, 10767]
+
 /** Popular titles of one category, movies and series mixed, leaving out the ones almost nobody has rated. */
 async function inRoom(name: string) {
   const wanted = Object.entries(rooms[name])
-  const pages = await Promise.all(wanted.flatMap(([type, params]) => (wanted.length > 1 ? ['1'] : ['1', '2']).map(async (page) => {
+  const pages = await Promise.all(wanted.flatMap(([type, params]) => ['1', '2'].map(async (page) => {
     const { results } = await tmdb(`discover/${type}`, { ...params, page, sort_by: 'popularity.desc', include_adult: 'false', 'vote_count.gte': name === 'documentary' || name === 'anime' ? '50' : '200' })
     // deno-lint-ignore no-explicit-any
-    return results.map((raw: any) => ({ raw, type }))
+    return results.filter((raw: any) => name === 'documentary' || !raw.genre_ids?.some((g: number) => SHOWS.includes(g))).map((raw: any) => ({ raw, type }))
   })))
-  return pages.flat().sort((a, b) => b.raw.popularity - a.raw.popularity).map(({ raw, type }) => shape(raw, type))
+  const titles = pages.flat().sort((a, b) => b.raw.popularity - a.raw.popularity).map(({ raw, type }) => shape(raw, type))
+  return once(titles).slice(0, 40)
 }
 
 interface Provider { provider_id: number; provider_name: string; logo_path: string | null }
@@ -156,8 +164,7 @@ Deno.serve(async (req) => {
     if (room && Object.hasOwn(rooms, room)) return reply(200, { titles: await inRoom(room) })
     if (ask.has('popular')) {
       const pages = await Promise.all(['1', '2'].map((page) => tmdb('trending/all/week', { page })))
-      const titles = watchable(pages.flatMap((p) => p.results))
-      return reply(200, { titles: titles.filter((t, i) => titles.findIndex((x) => x.id === t.id) === i) })
+      return reply(200, { titles: once(watchable(pages.flatMap((p) => p.results))) })
     }
     return reply(400, { error: 'Ask with find, room, popular, watch or id' })
   } catch (e) {

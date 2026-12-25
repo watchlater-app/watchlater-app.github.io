@@ -30,6 +30,7 @@ beforeAll(async () => {
       credits: { crew: [{ name: 'Denis Villeneuve', job: 'Director' }, { name: 'Someone', job: 'Editor' }], cast: Array.from({ length: 14 }, (_, i) => ({ name: `Actor ${i}`, character: i ? undefined : 'Louise', profile_path: i ? null : '/a.jpg' })) },
       videos: { results: [{ site: 'Vimeo', type: 'Trailer', key: 'vimeo123' }, { site: 'YouTube', type: 'Clip', key: 'clip1234' }, { site: 'YouTube', type: 'Trailer', key: 'bad"key<>' }, { site: 'YouTube', type: 'Trailer', key: 'second_1' }, { site: 'YouTube', type: 'Trailer', key: 'offic-al1', official: true }] } })
     if (url.pathname.endsWith('/tv/95396')) return json({ ...show, created_by: [{ name: 'Dan Erickson' }], vote_average: 9, vote_count: 3 })
+    if (url.pathname.endsWith('/discover/tv') && url.searchParams.get('with_genres') === '35') return json({ results: [{ ...show, popularity: 9 }, { ...show, id: 1, name: 'A talk show', genre_ids: [35, 10767], popularity: 99 }] })
     if (url.pathname.includes('/discover/')) return json({ results: [url.pathname.endsWith('/tv') ? { ...show, media_type: undefined, popularity: 9 } : { ...raw, media_type: undefined, popularity: 5 }] })
     return json({ results: [raw, { id: 1, media_type: 'person', name: 'Amy Adams' }, show] })
   })
@@ -73,6 +74,12 @@ test('a category mixes movies and series, the most popular first', async () => {
   expect(titles.map((t: { id: string }) => t.id)).toEqual(['tv-95396', 'movie-329865'])
   expect(toTmdb().every((a) => a.url.searchParams.get('with_keywords') === '210024')).toBe(true)
   for (const wrong of ['nothing', 'constructor', '__proto__']) expect((await get(`room=${wrong}`)).status).toBe(400)
+})
+
+test('comedy has no talk shows, and thriller is movies only', async () => {
+  const names = async (room: string) => (await (await get(`room=${room}`)).json()).titles.map((t: { title: string }) => t.title)
+  expect(await names('comedy')).toEqual(['Severance', 'Arrival'])
+  expect(await names('thriller')).toEqual(['Arrival'])
 })
 
 test('search returns movies and series, never people, and never the token', async () => {
