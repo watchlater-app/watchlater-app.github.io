@@ -457,7 +457,7 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 .room-head::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(8 18 22 / 0.88), rgb(8 18 22 / 0.45)); }
 .room-head .btn { background: rgb(8 18 22 / 0.75); color: inherit; border-color: rgb(244 233 208 / 0.4); }
 .grid.lit { position: relative; }
-.grid.lit::before { content: ''; position: absolute; inset: -1.5rem -1rem auto; height: 16rem; background: radial-gradient(70% 100% at 50% 0, var(--light), transparent); mix-blend-mode: screen; pointer-events: none; z-index: 1; opacity: 0; animation: spill 900ms ease-out; }
+.grid.lit::before { content: ''; position: absolute; inset: -5rem -1rem auto; height: 20rem; background: radial-gradient(closest-side, var(--light), transparent); mix-blend-mode: screen; pointer-events: none; z-index: 1; opacity: 0; animation: spill 900ms ease-out; }
 @keyframes spill { from { opacity: 0.8; } }
 @media (hover: hover) { .door-to:hover .leaf { transform: rotateY(-14deg); } .door-to:hover img { scale: 1.06; } .door-to.opening:hover .leaf { transform: rotateY(-72deg); } }
 
