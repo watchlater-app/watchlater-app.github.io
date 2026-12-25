@@ -2,20 +2,18 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Friends } from './Friends'
 import { byId, image, isReal, ME, titles, type Title } from './data'
+import type { Status } from './list'
 import { useAuth } from './auth'
 import { BIGGEST, useStore } from './store'
 import { Corridor, RoomHead, roomOf, rooms, type Room } from './Rooms'
 import { AccountSettings } from './Settings'
 import { Table } from './Table'
-import { useAct, useGroups, recent } from './groups'
-import { nightAction } from './GroupPages'
-import { listNames, standing } from './nightRules'
-import { NightTicket, SuggestTonight } from './NightPage'
+import { listNames } from './nightRules'
+import { cards, useOnce, usePeople } from './people'
+import { FromFriends, Postcard, Suggest } from './Postcard'
 import { aboutTitle, findTitles, popularTitles, roomTitles, type More } from './tmdb'
 import { WatchFirst, WhereToWatch } from './WhereToWatch'
-import { Avatar, calm, facts, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Shelf, Stars } from './ui'
-
-const names = (ids: string[]) => listNames(ids.map((id) => person(id).name))
+import { Avatar, calm, facts, Glow, Icon, Poster, PosterLink, Scene, Shelf, Stars } from './ui'
 
 /** Moves on by itself until someone picks a poster. */
 function useTurning(items: Title[], hold: boolean) {
@@ -30,61 +28,59 @@ function useTurning(items: Title[], hold: boolean) {
   return { t: items[at % items.length], touched, pick: (x: Title) => { setTouched(true); setAt(items.indexOf(x)) } }
 }
 
-/** Tonight's real table, or something to start one with. Without an account it shows the sample movies. */
+/** What friends picked for you comes first. Otherwise Home shows popular movies, and the samples without an account. */
 export function Home() {
   const s = useStore()
   const { id } = useAuth()
-  const { group: g, groups, loading } = useGroups()
-  const n = g?.tonight
-  const last = g && !n && recent(g.past[0]) ? g.past[0] : undefined
-  const at = g && n ? standing(g, n) : null
-  const unseen = g?.shared.filter((x) => s.items[x.title.id]?.status !== 'watched') ?? []
-  // The table never pretends: what friends suggested, else what they shared, else what is popular.
-  const from = at?.table.length ? 'tonight' : unseen.length >= 2 ? 'shared' : 'popular'
-  const spin = <T,>(all: T[]) => all.map((_, i) => all[(i + s.round * 5) % all.length]!).slice(0, 5)
-  const items = from === 'tonight' ? at!.table.slice(0, 6) : from === 'shared' ? spin(unseen).map((x) => x.title) : spin(s.pool ?? titles)
-  const by = (id: string) => (from === 'tonight' ? n!.seats.filter((x) => x.suggested.includes(id)).map((x) => x.id) : from === 'shared' ? unseen.filter((x) => x.title.id === id && x.by).map((x) => x.by!) : [])
-  const { t, touched, pick } = useTurning(items, !!last)
+  const { circle, waiting } = usePeople()
+  const [said, setSaid] = useState('')
+  const gifts = cards(waiting)
+  const givers = [...new Map(waiting.map((x) => [x.who.id, x.who.name])).values()]
+  const items = (s.pool ?? titles).map((_, i, all) => all[(i + s.round * 5) % all.length]!).slice(0, 5)
+  const { t, touched, pick } = useTurning(items, gifts.length > 0)
   const [deal] = useState(() => !sessionStorage.getItem('dealt'))
   useEffect(() => sessionStorage.setItem('dealt', '1'), [])
-  const shown = last?.winner ?? t
-  const fans = shown ? by(shown.id) : []
-  const fromFriends = unseen.filter((x) => x.by && x.by !== ME && !s.items[x.title.id])
+  const shown = gifts[0]?.title ?? t
+  const giver = (x: Title) => circle?.received.find((y) => y.title.id === x.id)?.who
   return (
     <>
       <Glow t={shown} />
-      <section className="hero home-hero">
+      <section className={`hero ${gifts.length ? 'post-hero' : 'home-hero'}`}>
         {shown && <Scene t={shown} />}
-        <header><span className="brand">WatchLater</span>{g && <Link className="club glass" to="/group"><People ids={g.people.slice(0, 5).map((p) => p.id)} /><span>{g.name}</span></Link>}</header>
-        <div className="hero-text">
-          <h1>{last ? 'Tonight is decided' : 'What are we watching tonight?'}</h1>
-          {last ? <NightTicket g={g!} n={last} /> : (
-            <>
-              <Table className={deal ? 'deal' : ''} items={items} chosen={shown ? [shown.id] : []} by={by} onPick={pick} label={from === 'popular' ? (id ? 'Popular this week' : 'Some movies to look at') : from === 'shared' ? 'From your shared list' : 'Suggested for tonight'} />
-              {shown && <p className="who" aria-live={touched ? 'polite' : 'off'}><People ids={fans} /><span>{fans.length ? `${names(fans)} ${from === 'tonight' ? 'suggested' : 'shared'} ` : s.pool ? 'Popular this week: ' : ''}<Link to={`/title/${shown.id}`}>{shown.title}</Link></span></p>}
-            </>
-          )}
-          {loading ? <span className="btn main wide" aria-disabled="true">Opening your group…</span> : <Link className="btn main wide" to={!id ? '/join' : g ? '/vote' : '/group'}>{g ? nightAction(g) : !id || groups ? 'Start a group with friends' : 'Open your groups'}</Link>}
-        </div>
+        <header><span className="brand">WatchLater</span></header>
+        {gifts.length > 0 ? (
+          <div className="hero-text">
+            <h1>{givers.length < 3 ? listNames(givers) : 'Your friends'} picked {gifts.length === 1 ? 'this' : 'these'} for you</h1>
+            <div className={`post ${gifts.length > 1 ? 'several' : ''}`}>{gifts.slice(0, SOME).map((x) => <Postcard key={x.title.id} {...x} onDone={setSaid} />)}</div>
+            {gifts.length > SOME && <p className="empty">And {gifts.length - SOME} more after these.</p>}
+          </div>
+        ) : (
+          <div className="hero-text">
+            <h1>What are you watching next?</h1>
+            <Table className={deal ? 'deal' : ''} items={items} chosen={shown ? [shown.id] : []} by={() => []} onPick={pick} label={id ? 'Popular this week' : 'Some movies to look at'} />
+            {shown && <p className="who" aria-live={touched ? 'polite' : 'off'}><span>{s.pool ? 'Popular this week: ' : ''}<Link to={`/title/${shown.id}`}>{shown.title}</Link></span></p>}
+            {!id ? <Link className="btn main wide" to="/join">Suggest movies to friends</Link>
+              : circle && !circle.friends.length ? <Link className="btn main wide" to="/friends">Add a friend</Link>
+              : <Link className="btn main wide" to="/search">Find something for a friend</Link>}
+          </div>
+        )}
       </section>
+      <p className="said home-said" role="status">{said}</p>
 
       <section>
         <h2>Your list</h2>
         {s.pending.length ? (
-          <Shelf>{s.pending.map((x) => <PosterLink key={x.id} t={x} />)}</Shelf>
+          <Shelf>{s.pending.map((x) => <PosterLink key={x.id} t={x} note={giver(x) && <><Avatar id={giver(x)!.id} />From {giver(x)!.name}</>} />)}</Shelf>
         ) : (
           <p className="empty">{s.blank ? 'Loading your list…' : 'Nothing waiting.'} <Link to="/search">Find something to watch</Link></p>
         )}
       </section>
-      {fromFriends.length > 0 && (
-        <section>
-          <h2>From your friends</h2>
-          <Shelf className="scenes">{fromFriends.slice(0, 12).map((x) => <SceneLink key={x.title.id} t={x.title} by={x.by!} />)}</Shelf>
-        </section>
-      )}
     </>
   )
 }
+
+/** How many postcards Home shows at once. */
+const SOME = 6
 
 interface Found { key: string; titles: Title[]; failed?: string }
 
@@ -186,12 +182,20 @@ export function TitlePage() {
   const { t, more, waiting } = useTitle(titleId)
   const { id } = useAuth()
   const s = useStore()
+  const { waiting: gifts, answer } = usePeople()
+  const { run, busy, problem } = useOnce()
+  const [suggesting, setSuggesting] = useState(false)
+  const [sent, setSent] = useState('')
   const go = useNavigate()
   if (!t && waiting) return <p className="empty" role="status">Opening…</p>
   if (!t && !id && isReal(titleId)) return <><h1>Log in to see this</h1><p className="empty">Movies outside the samples need an account. <Link to="/login">Log in</Link> or <Link to="/join">create one</Link>.</p></>
   if (!t) return <><h1>Not found</h1><p className="empty">That title isn't here, or the internet is gone. <Link to="/search">Search instead</Link></p></>
   const item = s.items[t.id]
   const status = item?.status
+  // Adding or watching a movie a friend suggested also answers them.
+  const asked = gifts.some((x) => x.title.id === t.id)
+  const set = (next: Status | null) => { if (asked && next) run(() => answer(t.id, next === 'watched' ? 'seen' : 'added')); else s.setStatus(t, next) }
+  const rate = (n: number) => { if (s.loading) return; s.rate(t, n); if (asked) run(() => answer(t.id, 'seen')) }
   return (
     <article className="title-page">
       <Glow t={t} />
@@ -212,22 +216,25 @@ export function TitlePage() {
         {id && isReal(t.id) && <WatchFirst id={t.id} title={t.title} released={more?.released} ready={!waiting} trailer={more?.trailer} />}
         <div className="actions">
           {status !== 'watched' && (
-            <button className="btn" disabled={s.loading} onClick={() => s.setStatus(t, status ? null : 'pending')}>
+            <button className="btn" disabled={s.loading || busy} onClick={() => set(status ? null : 'pending')}>
               <Icon name={status ? 'check' : 'plus'} />{status ? 'On your list' : 'Add to list'}
             </button>
           )}
-          <button className={status === 'watched' ? 'btn main' : 'btn'} aria-pressed={status === 'watched'} disabled={s.loading} onClick={() => s.setStatus(t, status === 'watched' ? 'pending' : 'watched')}>
+          <button className={status === 'watched' ? 'btn main' : 'btn'} aria-pressed={status === 'watched'} disabled={s.loading || busy} onClick={() => set(status === 'watched' ? 'pending' : 'watched')}>
             <Icon name={status === 'watched' ? 'check' : 'eye'} />{status === 'watched' ? 'Watched' : 'Mark as watched'}
           </button>
-          {id && <SuggestTonight t={t} />}
+          {isReal(t.id) && (id ? <button className="btn" aria-expanded={suggesting} onClick={() => { setSuggesting(!suggesting); setSent('') }}><Icon name="send" />Suggest to a friend</button> : <Link className="btn" to="/join"><Icon name="send" />Suggest to a friend</Link>)}
         </div>
+        {problem && <p className="problem" role="alert">{problem}</p>}
+        <p className="said" role="status">{sent}</p>
+        {suggesting && <Suggest t={t} onSent={(said) => { setSent(said); setSuggesting(false) }} />}
+        {id && <FromFriends t={t} />}
         <Plot key={t.id} t={t} />
         {more?.by.length ? <p className="meta by">{t.kind === 'Series' ? 'Created' : 'Directed'} by {listNames(more.by)}</p> : null}
         {id && isReal(t.id) && <WhereToWatch id={t.id} />}
         {more?.cast.length ? <Cast people={more.cast} /> : null}
         <h2>Your rating</h2>
-        <Stars value={item?.rating ?? 0} onRate={(n) => { if (!s.loading) s.rate(t, n) }} label={`Rate ${t.title}`} />
-        {id && <InGroup t={t} />}
+        <Stars value={item?.rating ?? 0} onRate={rate} label={`Rate ${t.title}`} />
       </div>
     </article>
   )
@@ -249,30 +256,14 @@ function Cast({ people }: { people: More['cast'] }) {
   )
 }
 
-/** Sharing a movie with the group that is open. */
-function InGroup({ t }: { t: Title }) {
-  const { group: g, groups } = useGroups()
-  const { run, busy, problem } = useAct()
-  if (!g) return groups?.length === 0 ? <><h2>Your group</h2><p className="empty"><Link to="/group">Start a group</Link> to share movies with friends.</p></> : null
-  const it = g.shared.find((x) => x.title.id === t.id)
+/** The Friends page. Without an account it says what friends are for. */
+export function FriendsPage() {
+  const { id } = useAuth()
+  if (id) return <Friends id={id} />
   return (
     <>
-      <h2>{g.name}</h2>
-      <div className="line">
-        <span className="who">{it?.by && <Avatar id={it.by} />}{it ? `${person(it.by ?? '').name} added this to the shared list.` : 'Not on the shared list yet.'}</span>
-        {(!it || it.by === ME) && <button className="btn" disabled={busy} onClick={() => run(it ? 'unshare_title' : 'share_title', it ? { g: g.id, t: t.id } : { g: g.id, t })}>{it ? 'Remove' : 'Share it'}</button>}
-      </div>
-      {problem && <p className="problem" role="alert">{problem}</p>}
-    </>
-  )
-}
-
-/** The Group page for someone without an account. */
-export function NoGroup() {
-  return (
-    <>
-      <h1>Watch with friends</h1>
-      <p className="empty">Start a group, send your friends the link, and choose movies together. You need an account for this.</p>
+      <h1>Friends</h1>
+      <p className="empty">Suggest a movie or series to a friend and say why they'd like it. They decide. You need an account for this.</p>
       <div className="actions"><Link className="btn main" to="/join">Create account</Link><Link className="btn" to="/login">Log in</Link></div>
     </>
   )
@@ -316,7 +307,6 @@ export function Me() {
       ) : (
         <div className="actions"><Link className="btn main" to="/join">Create account</Link><Link className="btn" to="/login">Log in</Link></div>
       )}
-      {id && <Friends id={id} />}
       {id && me && <section><h2>Your account</h2><AccountSettings me={me} /></section>}
       <h2>Watched</h2>
       {s.watched.length ? <div className="grid">{s.watched.map((t) => <PosterLink key={t.id} t={t} note={stars(t) ? <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span> : 'Not rated'} />)}</div> : <p className="empty">{s.blank ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
@@ -328,7 +318,7 @@ export function Me() {
       <label className="line switch"><span>Hide plots<small>Descriptions stay closed until you open them</small></span><input type="checkbox" role="switch" checked={s.hidePlots} onChange={(e) => s.setLook({ hidePlots: e.target.checked })} /></label>
       <label className="line switch"><span>Less movement<small>Nothing slides or bounces</small></span><input type="checkbox" role="switch" checked={s.calm} onChange={(e) => s.setLook({ calm: e.target.checked })} /></label>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
-      <p className="empty">{id ? 'Your list and ratings are saved to your account. Only you can see them.' : 'Without an account, your list is saved only in this browser.'}</p>
+      <p className="empty">{id ? 'Only you can see your list and ratings. A friend only sees if you added or watched a movie they suggested.' : 'Without an account, your list is saved only in this browser.'}</p>
       <p className="credit"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" />Posters and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </>
   )
