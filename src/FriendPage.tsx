@@ -41,6 +41,7 @@ export function FriendPage() {
             <Link className="btn main" to="/search" onClick={() => choose(friend.id)}><Icon name="send" />Suggest something</Link>
             {friend.stats_open && <Link className="btn" to={`/stats/${friend.id}`}>Stats</Link>}
           </div>
+          {!friend.stats_open && <p className="empty">{friend.name} keeps their stats private.</p>}
         </div>
       </section>
       {problem && <p className="problem" role="alert">{problem}</p>}
