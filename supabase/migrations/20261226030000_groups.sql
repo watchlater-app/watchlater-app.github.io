@@ -337,7 +337,8 @@ create function public.night(r uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'id', x.id, 'step', x.step, 'started', x.started_at, 'touched', x.touched_at, 'winner', x.winner, 'tied', x.tied, 'decided', case when x.step = 'done' then x.moved_at end,
-    'undo', x.step in ('cut', 'vote') and x.moved_by = auth.uid() and x.moved_at > now() - interval '15 seconds',
+    'undo', x.step in ('cut', 'vote') and x.moved_by = auth.uid() and x.moved_at > now() - interval '15 seconds'
+      and not exists (select 1 from public.seats s where s.round_id = x.id and ((x.step = 'cut' and s.cut is not null) or s.ballot is not null)),
     'movedBy', (select name from public.profiles where id = x.moved_by),
     'titles', coalesce((select jsonb_agg(t.title order by t.first_at) from (
       select (array_agg(title order by at))[1] title, min(at) first_at from public.suggestions where round_id = x.id group by title_id) t), '[]'),

@@ -5,38 +5,101 @@ import { byId, friends, groupName, isReal, ME, titles, type Title } from './data
 import { useAuth } from './auth'
 import { useStore } from './store'
 import { Table } from './Table'
-import { Ticket } from './Ticket'
+import { useAct, useGroups, recent } from './groups'
+import { nightAction } from './GroupPages'
+import { listNames, standing } from './nightRules'
+import { NightTicket, SuggestTonight } from './NightPage'
+import { SampleTicket } from './Ticket'
 import { findTitles, fullTitle, popularTitles } from './tmdb'
 import { candidates } from './vote'
 import { Avatar, facts, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars, Wall } from './ui'
 
 const everyone = [ME, ...friends.map((f) => f.id)]
 
-function names(ids: string[]) {
-  const n = ids.map((id) => person(id).name)
-  return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]
-}
+const names = (ids: string[]) => listNames(ids.map((id) => person(id).name))
 
 const voteButton = { suggest: 'Join the vote', cut: 'Finish your vote', vote: 'Finish your vote', result: "See tonight's ticket" }
 
-export function Home() {
-  const s = useStore()
-  const suggested = candidates(s.picks).map(byId).filter((t): t is Title => !!t)
-  const suggestedBy = (id: string) => friends.filter((f) => s.picks[f.id]!.includes(id)).map((f) => f.id)
+/** Moves on by itself until someone picks a poster. */
+function useTurning(items: Title[], hold: boolean) {
   const [at, setAt] = useState(0)
   const [touched, setTouched] = useState(false)
-  // The posters are dealt onto the table once per visit, not every time Home opens.
-  const [deal] = useState(() => !sessionStorage.getItem('dealt'))
-  useEffect(() => sessionStorage.setItem('dealt', '1'), [])
-  const winner = byId(s.vote.winner ?? '')
-  const t = winner ?? suggested[at % suggested.length]!
-  // The background moves on by itself until someone picks a poster.
-  const still = touched || !!winner || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const still = touched || hold || items.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches
   useEffect(() => {
     if (still) return
     const timer = setInterval(() => { if (!document.hidden) setAt((n) => n + 1) }, 6000)
     return () => clearInterval(timer)
   }, [still])
+  return { t: items[at % items.length], touched, pick: (x: Title) => { setTouched(true); setAt(items.indexOf(x)) } }
+}
+
+/** Home for someone with an account: tonight's real table, or something to start one with. */
+export function Home() {
+  const s = useStore()
+  const { group: g, groups, loading } = useGroups()
+  const n = g?.tonight
+  const last = g && !n && recent(g.past[0]) ? g.past[0] : undefined
+  const at = g && n ? standing(g, n) : null
+  const unseen = g?.shared.filter((x) => s.items[x.title.id]?.status !== 'watched') ?? []
+  // The table never pretends: what friends suggested, else what they shared, else what is popular.
+  const from = at?.table.length ? 'tonight' : unseen.length >= 2 ? 'shared' : 'popular'
+  const spin = <T,>(all: T[]) => all.map((_, i) => all[(i + s.round * 5) % all.length]!).slice(0, 5)
+  const items = from === 'tonight' ? at!.table.slice(0, 6) : from === 'shared' ? spin(unseen).map((x) => x.title) : spin(s.pool ?? titles)
+  const by = (id: string) => (from === 'tonight' ? n!.seats.filter((x) => x.suggested.includes(id)).map((x) => x.id) : from === 'shared' ? unseen.filter((x) => x.title.id === id && x.by).map((x) => x.by!) : [])
+  const { t, touched, pick } = useTurning(items, !!last)
+  const [deal] = useState(() => !sessionStorage.getItem('dealt'))
+  useEffect(() => sessionStorage.setItem('dealt', '1'), [])
+  const shown = last?.winner ?? t
+  const fans = shown ? by(shown.id) : []
+  const fromFriends = unseen.filter((x) => x.by && x.by !== ME && !s.items[x.title.id])
+  return (
+    <>
+      <Glow t={shown} />
+      <section className="hero home-hero">
+        {shown && <Scene t={shown} />}
+        <header><span className="brand">WatchLater</span>{g && <Link className="club glass" to="/group"><People ids={g.people.slice(0, 5).map((p) => p.id)} /><span>{g.name}</span></Link>}</header>
+        <div className="hero-text">
+          <h1>{last ? 'Tonight is decided' : 'What are we watching tonight?'}</h1>
+          {last ? <NightTicket g={g!} n={last} /> : (
+            <>
+              <Table className={deal ? 'deal' : ''} items={items} chosen={shown ? [shown.id] : []} by={by} onPick={pick} label={from === 'popular' ? 'Popular this week' : from === 'shared' ? 'From your shared list' : 'Suggested for tonight'} />
+              {shown && <p className="who" aria-live={touched ? 'polite' : 'off'}><People ids={fans} /><span>{fans.length ? `${names(fans)} ${from === 'tonight' ? 'suggested' : 'shared'} ` : s.pool ? 'Popular this week: ' : ''}<Link to={`/title/${shown.id}`}>{shown.title}</Link></span></p>}
+            </>
+          )}
+          {loading ? <span className="btn main wide" aria-disabled="true">Opening your group…</span> : <Link className="btn main wide" to={g ? '/vote' : '/group'}>{g ? nightAction(g) : groups ? 'Start a group with friends' : 'Open your groups'}</Link>}
+        </div>
+      </section>
+
+      <section>
+        <h2>Your list</h2>
+        {s.pending.length ? (
+          <div className="row">{s.pending.map((x) => <PosterLink key={x.id} t={x} />)}</div>
+        ) : (
+          <p className="empty">{s.loading ? 'Loading your list…' : 'Nothing waiting.'} <Link to="/search">Find something to watch</Link></p>
+        )}
+      </section>
+      {fromFriends.length > 0 && (
+        <section>
+          <h2>From your friends</h2>
+          <div className="row scenes">{fromFriends.slice(0, 12).map((x) => <SceneLink key={x.title.id} t={x.title} by={x.by!} />)}</div>
+        </section>
+      )}
+    </>
+  )
+}
+
+/** Home with the sample club, for people looking around without an account. */
+export function SampleHome() {
+  const s = useStore()
+  const suggested = candidates(s.picks).map(byId).filter((t): t is Title => !!t)
+  const suggestedBy = (id: string) => friends.filter((f) => s.picks[f.id]!.includes(id)).map((f) => f.id)
+  // The posters are dealt onto the table once per visit, not every time Home opens.
+  const [deal] = useState(() => !sessionStorage.getItem('dealt'))
+  useEffect(() => sessionStorage.setItem('dealt', '1'), [])
+  const winner = byId(s.vote.winner ?? '')
+  const turning = useTurning(suggested, !!winner)
+  const { touched, pick } = turning
+  const t = winner ?? turning.t!
   const fans = suggestedBy(t.id)
   const fromFriends = s.group.filter((g) => g.by !== ME && !s.items[g.id])
 
@@ -48,9 +111,9 @@ export function Home() {
         <header><span className="brand">WatchLater</span><Link className="club glass" to="/group"><People ids={everyone} />{groupName}</Link></header>
         <div className="hero-text">
           <h1>{winner ? 'Tonight is decided' : 'What are we watching tonight?'}</h1>
-          {winner ? <Ticket t={winner} vote={s.vote} /> : (
+          {winner ? <SampleTicket t={winner} vote={s.vote} /> : (
             <>
-              <Table className={deal ? 'deal' : ''} items={suggested} chosen={[t.id]} by={suggestedBy} onPick={(x) => { setTouched(true); setAt(suggested.indexOf(x)) }} label="Suggested for tonight" />
+              <Table className={deal ? 'deal' : ''} items={suggested} chosen={[t.id]} by={suggestedBy} onPick={pick} label="Suggested for tonight" />
               <p className="who" aria-live={touched ? 'polite' : 'off'}><People ids={fans} /><span>{names(fans)} picked <Link to={`/title/${t.id}`}>{t.title}</Link></span></p>
             </>
           )}
@@ -160,7 +223,7 @@ export function TitlePage() {
   if (!t) return <><h1>Not found</h1><p className="empty">That title isn't here, or the internet is gone. <Link to="/search">Search instead</Link></p></>
   const item = s.items[t.id]
   const status = item?.status
-  const inGroup = s.group.find((g) => g.id === t.id)
+  const inGroup = id ? undefined : s.group.find((g) => g.id === t.id)
   return (
     <article className="title-page">
       <Glow t={t} />
@@ -187,21 +250,40 @@ export function TitlePage() {
           <button className={status === 'watched' ? 'btn main' : 'btn'} aria-pressed={status === 'watched'} disabled={s.loading} onClick={() => s.setStatus(t, status === 'watched' ? 'pending' : 'watched')}>
             <Icon name={status === 'watched' ? 'check' : 'eye'} />{status === 'watched' ? 'Watched' : 'Mark as watched'}
           </button>
+          {id && <SuggestTonight t={t} />}
         </div>
         <p className="overview">{t.overview || 'No description yet.'}</p>
         <h2>Your rating</h2>
         <Stars value={item?.rating ?? 0} onRate={(n) => { if (!s.loading) s.rate(t, n) }} label={`Rate ${t.title}`} />
-        <h2>{groupName}</h2>
+        {id ? <InGroup t={t} /> : <><h2>{groupName}</h2>
         <div className="line">
           <span className="who">{inGroup && <Avatar id={inGroup.by} />}{inGroup ? `${inGroup.by === ME ? 'You' : person(inGroup.by).name} added this to the shared list.` : 'Not on the shared list yet.'}</span>
           {(!inGroup || inGroup.by === ME) && <button className="btn" onClick={() => s.toggleGroup(t)}>{inGroup ? 'Remove' : 'Share it'}</button>}
-        </div>
+        </div></>}
       </div>
     </article>
   )
 }
 
-export function Group() {
+/** Sharing a movie with the group that is open. */
+function InGroup({ t }: { t: Title }) {
+  const { group: g, groups } = useGroups()
+  const { run, busy, problem } = useAct()
+  if (!g) return groups?.length === 0 ? <><h2>Your group</h2><p className="empty"><Link to="/group">Start a group</Link> to share movies with friends.</p></> : null
+  const it = g.shared.find((x) => x.title.id === t.id)
+  return (
+    <>
+      <h2>{g.name}</h2>
+      <div className="line">
+        <span className="who">{it?.by && <Avatar id={it.by} />}{it ? `${person(it.by ?? '').name} added this to the shared list.` : 'Not on the shared list yet.'}</span>
+        {(!it || it.by === ME) && <button className="btn" disabled={busy} onClick={() => run(it ? 'unshare_title' : 'share_title', it ? { g: g.id, t: t.id } : { g: g.id, t })}>{it ? 'Remove' : 'Share it'}</button>}
+      </div>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+    </>
+  )
+}
+
+export function SampleGroup() {
   const s = useStore()
   const shared = s.group.map((g) => byId(g.id)).filter((t): t is Title => !!t)
   return (
@@ -252,7 +334,7 @@ export function Me() {
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as phone', dark: 'Dark', light: 'Light' }[k]}</button>)}
       </div>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
-      <p className="empty">The people in {groupName} and their votes are still samples. {id ? 'Your own list is saved to your account.' : 'Without an account, your list is saved only in this browser.'}</p>
+      <p className="empty">{id ? 'Your list and ratings are saved to your account. Only you can see them.' : `${groupName} is a sample. Without an account, your list is saved only in this browser.`}</p>
       <p className="credit"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" />Posters and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </>
   )

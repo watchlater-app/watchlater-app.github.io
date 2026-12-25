@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { byId, friends, groupName, ME, type Title } from './data'
 import { useStore } from './store'
 import { Table } from './Table'
-import { Ticket } from './Ticket'
+import { SampleTicket } from './Ticket'
 import { Avatar, Glow, person, Poster, Scene } from './ui'
 import { afterCuts, candidates, MAX_NOMINATIONS, pickWinner, type ByMember } from './vote'
 
@@ -27,7 +27,8 @@ function friendCuts(all: string[], picks: ByMember<string[]>): ByMember<string> 
 const known = (ids: string[]) => ids.map(byId).filter((t): t is Title => !!t)
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function VotePage() {
+/** The vote with the sample club, for people looking around without an account. */
+export function SampleVote() {
   const { vote, setVote, resetVote, group, picks } = useStore()
   const [sliding, setSliding] = useState(false)
   const [fresh, setFresh] = useState(false)
@@ -106,7 +107,7 @@ export function VotePage() {
             <h1 ref={heading} tabIndex={-1}>{winner.title}</h1>
           </div>
         </div>
-        <Ticket t={winner} vote={vote} fresh={fresh} />
+        <SampleTicket t={winner} vote={vote} fresh={fresh} />
         {vote.tied && <p className="hint">It was a tie, so chance decided.</p>}
         <div className="actions">
           <Link className="btn main" to={`/title/${winner.id}`}>About the movie</Link>

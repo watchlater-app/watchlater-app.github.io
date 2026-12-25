@@ -1,6 +1,6 @@
 import type { ReactNode, SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { seatColors, useAuth } from './auth'
+import { seatColors, useAuth, type SeatColor } from './auth'
 import { friends, image, look, ME, type Art, type Title } from './data'
 
 const paths: Record<string, string> = {
@@ -100,15 +100,21 @@ export function SceneLink({ t, by }: { t: Title; by: string }) {
   )
 }
 
+const met = new Map<string, { name: string; color: string }>(friends.map((f) => [f.id, f]))
+/** Remembers people from your groups, so any page can show their name and colour. */
+export function meet(people: { id: string; name: string; color: SeatColor }[]) {
+  for (const p of people) met.set(p.id, { name: p.name, color: seatColors[p.color] })
+}
+
 export function person(id: string) {
-  return id === ME ? { name: 'You', color: 'var(--accent)' } : friends.find((f) => f.id === id) ?? { name: 'Someone', color: 'var(--muted)' }
+  return id === ME ? { name: 'You', color: 'var(--accent)' } : met.get(id) ?? { name: 'Someone', color: 'var(--muted)' }
 }
 
 export function Avatar({ id }: { id: string }) {
   const { me } = useAuth()
   const p = person(id)
   const mine = id === ME && me
-  return <span className="avatar" style={{ background: mine ? seatColors[me.color] : p.color }} title={p.name} aria-label={p.name} role="img">{mine ? me.name[0]?.toUpperCase() : p.name[0]}</span>
+  return <span className="avatar" style={{ background: mine ? seatColors[me.color] : p.color }} title={p.name} aria-label={p.name} role="img">{(mine ? me.name : p.name)[0]?.toUpperCase()}</span>
 }
 
 export function People({ ids }: { ids: string[] }) {

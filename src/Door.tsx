@@ -2,10 +2,11 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { seatColors, useAuth, type SeatColor } from './auth'
 import { titles } from './data'
+import { afterDoor } from './GroupPages'
 import { Glow, Icon, Wall } from './ui'
 
 /** The way in: a glass ticket with an empty seat, lying on the group's posters. */
-function Door({ ticket, back, className = '', children }: { ticket: ReactNode; back?: () => void; className?: string; children: ReactNode }) {
+export function Door({ ticket, back, className = '', children }: { ticket: ReactNode; back?: () => void; className?: string; children: ReactNode }) {
   return (
     <div className={`door ${className}`}>
       <Glow t={titles[2]} />
@@ -17,7 +18,7 @@ function Door({ ticket, back, className = '', children }: { ticket: ReactNode; b
   )
 }
 
-function Seat({ name = '', color }: { name?: string; color?: SeatColor }) {
+export function Seat({ name = '', color }: { name?: string; color?: SeatColor }) {
   const letter = name.trim()[0]?.toUpperCase()
   return <span className={`seat ${letter ? 'taken' : ''}`} style={letter && color ? { background: seatColors[color] } : undefined}>{letter && <span key={letter + color}>{letter}</span>}</span>
 }
@@ -97,7 +98,7 @@ export function Join() {
   const [color, setColor] = useState<SeatColor>('amber')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const { busy, problem, submit } = useSubmit(() => signUp({ name: name.trim(), color }, email.trim(), password), () => go('/', { replace: true }))
+  const { busy, problem, submit } = useSubmit(() => signUp({ name: name.trim(), color }, email.trim(), password), () => go(afterDoor(), { replace: true }))
   const ticket = <SeatTicket top="Your seat" main={name.trim() || 'Your name'} name={name} color={color} />
 
   if (problem === 'confirm') {
@@ -151,7 +152,7 @@ export function Login() {
   const go = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const { busy, problem, submit } = useSubmit(() => logIn(email.trim(), password), () => go('/', { replace: true }))
+  const { busy, problem, submit } = useSubmit(() => logIn(email.trim(), password), () => go(afterDoor(), { replace: true }))
   return (
     <Door ticket={<SeatTicket top="Your seat" main="Welcome back" />} back={() => go('/')}>
       <h1>Log in</h1>
