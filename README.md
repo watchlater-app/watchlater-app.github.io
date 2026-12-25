@@ -4,11 +4,11 @@ Keep a list of movies and series, and suggest one to a friend with a note on why
 
 **[Open WatchLater](https://ramadhanadam.github.io/watchlater-app/)**
 
-![The home page, with this week's popular movies on the table](docs/home.jpg)
+![Home, with a series a friend suggested and a note on why](docs/home.jpg)
 
-| Find something | See where to watch it |
+| Everything you watched | Your stats |
 | --- | --- |
-| ![Search, with popular movies and series](docs/search.jpg) | ![A movie page for Inception](docs/movie.jpg) |
+| ![The watched page, with five-star titles shown larger](docs/watched.jpg) | ![The stats page, with top rated titles held like cards](docs/stats.jpg) |
 
 ## What it does
 
