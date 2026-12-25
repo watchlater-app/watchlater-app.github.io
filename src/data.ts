@@ -1,22 +1,23 @@
-// Sample titles and friends for the design stage. TMDB and Supabase replace this file later.
+// What a title is, the sample titles shown before someone logs in, and the sample friends.
 
 export type Art = 'sun' | 'rings' | 'slabs' | 'door' | 'waves' | 'dots'
 
 export interface Title {
   id: string
   title: string
-  year: number
+  year?: number
   kind: 'Movie' | 'Series'
   minutes?: number
+  seasons?: number
   genres: string[]
   overview: string
   /** TMDB image paths. */
-  poster: string
-  scene: string
+  poster: string | null
+  scene: string | null
   /** Drawn stand-in, shown while the poster loads or if it fails. */
-  art: Art
-  colors: [string, string, string]
-  ink: string
+  art?: Art
+  colors?: [string, string, string]
+  ink?: string
 }
 
 export const titles: Title[] = [
@@ -37,7 +38,23 @@ export const titles: Title[] = [
 /** Images come straight from TMDB's image server, at the smallest size that fits. */
 export const image = (path: string, size: 'w342' | 'w500' | 'w780' | 'w1280') => `https://image.tmdb.org/t/p/${size}${path}`
 
-export const byId = (id: string) => titles.find((t) => t.id === id)
+const known = new Map(titles.map((t) => [t.id, t]))
+/** Every title met so far, so any page can show it straight away. */
+export const byId = (id: string) => known.get(id)
+/** Keeps titles for byId. A fuller version is not replaced by a shorter one from a search. */
+export function remember(found: Title[]) {
+  for (const t of found) known.set(t.id, { ...known.get(t.id), ...t })
+}
+
+/** Titles from TMDB, not our samples. */
+export const isReal = (id: string) => /^(movie|tv)-\d+$/.test(id)
+
+/** The drawn stand-in for a title. Titles without their own borrow one, always the same one. */
+export function look(t: Title) {
+  const n = [...t.id].reduce((sum, c) => sum * 31 + c.charCodeAt(0) | 0, 0)
+  const { art, colors, ink } = t.art ? t : titles[Math.abs(n) % titles.length]!
+  return { art: art!, colors: colors!, ink: ink! }
+}
 
 export interface Friend {
   id: string
@@ -55,8 +72,8 @@ export const friends: Friend[] = [
 ]
 
 /** What the sample friends suggest: five movies between them, all different from the round before. */
-export function picksFor(round: number): Record<string, string[]> {
-  const [a, b, c, d, e] = Array.from({ length: 5 }, (_, i) => titles[(round * 5 + i + 2) % titles.length]!.id) as [string, string, string, string, string]
+export function picksFor(round: number, pool: Title[] = titles): Record<string, string[]> {
+  const [a, b, c, d, e] = Array.from({ length: 5 }, (_, i) => pool[(round * 5 + i + 2) % pool.length]!.id) as [string, string, string, string, string]
   return { faith: [a, b], ayman: [c, d], ndaba: [e, a], salah: [c, e] }
 }
 

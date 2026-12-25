@@ -16,7 +16,8 @@ const nav = [['/', 'home', 'Home'], ['/search', 'search', 'Search'], ['/group', 
 function App() {
   const { pathname } = useLocation()
   const { ready, me, guest } = useAuth()
-  const voting = useStore().vote.step !== 'result' && pathname === '/vote'
+  const { vote, trouble, loading, reload } = useStore()
+  const voting = vote.step !== 'result' && pathname === '/vote'
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
@@ -45,6 +46,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      {trouble && <p className="problem toast" role="alert">{trouble} {loading && <button className="quiet inline" onClick={reload}>Try again</button>}</p>}
       {!voting && <nav className="tabs glass" aria-label="Main">
         {nav.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} />{label}</NavLink>)}
       </nav>}

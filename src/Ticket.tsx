@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { byId, friends, groupName, ME, type Title } from './data'
 import { useStore, type VoteState } from './store'
-import { Avatar, person, Poster } from './ui'
+import { Avatar, facts, person, Poster } from './ui'
 
 /** What the group gets at the end: tonight's movie, signed by everyone who voted. */
 export function Ticket({ t, vote, fresh = false }: { t: Title; vote: VoteState; fresh?: boolean }) {
@@ -22,7 +22,7 @@ export function Ticket({ t, vote, fresh = false }: { t: Title; vote: VoteState; 
         <div>
           <small>{groupName}</small>
           <strong>{t.title}</strong>
-          <span>{t.minutes ? `${Math.floor(t.minutes / 60)} h ${t.minutes % 60} min` : t.kind}</span>
+          <span>{facts(t)}</span>
           {night && <span>{night}</span>}
         </div>
       </div>

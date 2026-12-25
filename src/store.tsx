@@ -1,7 +1,9 @@
-import { friends, ME, picksFor } from './data'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useAuth } from './auth'
+import { byId, friends, isReal, ME, picksFor, remember, type Title } from './data'
+import { useAccountList, type Item, type List, type Status } from './list'
+import { popularTitles } from './tmdb'
 
-export type Status = 'pending' | 'watched'
 export interface VoteState {
   step: 'suggest' | 'cut' | 'vote' | 'result'
   suggested: string[]
@@ -14,43 +16,54 @@ export interface VoteState {
   decided?: number
 }
 
+/** What stays in this browser: the look, the sample club, and the list of someone without an account. */
 interface Saved {
-  status: Record<string, Status>
-  ratings: Record<string, number>
+  list: List
   /** Titles this person put on the shared list. */
-  shared: string[]
+  shared: Title[]
   /** Which set of suggestions the sample friends are on. */
   round: number
+  /** The movies the sample friends pick from. Real ones once logged in, the samples before that. */
+  pool?: Title[]
+  /** Newer popular titles, waiting for the next round. */
+  fresh?: Title[]
   vote: VoteState
   theme: 'system' | 'light' | 'dark'
   solid: boolean
 }
 
-const KEY = 'watchlater-preview-2'
+const KEY = 'watchlater-preview-3'
 export const newVote: VoteState = { step: 'suggest', suggested: [] }
 
+const sample = (id: string, status: Status, rating?: number): List => ({ [id]: { title: byId(id)!, status, rating } })
 const start: Saved = {
-  status: { interstellar: 'watched', whiplash: 'watched', arrival: 'pending', dune: 'pending', severance: 'pending' },
-  ratings: { interstellar: 5, whiplash: 4 },
-  shared: ['arrival'],
+  list: { ...sample('arrival', 'pending'), ...sample('dune', 'pending'), ...sample('severance', 'pending'), ...sample('interstellar', 'watched', 5), ...sample('whiplash', 'watched', 4) },
+  shared: [byId('arrival')!],
   round: -1,
   vote: newVote,
   theme: 'system',
   solid: false,
 }
 
+const untouched = (s: Saved) => s.vote.step === 'suggest' && !s.vote.suggested.length
+/** New movies on the table. */
+const nextRound = (s: Saved): Saved => ({ ...s, vote: newVote, round: s.round + 1, pool: s.fresh ?? s.pool, fresh: undefined })
+
 function load(): Saved {
   try {
     const s: Saved = { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
-    // New movies on the table every visit, but never in the middle of a vote.
-    return s.vote.step === 'suggest' && !s.vote.suggested.length ? { ...s, round: s.round + 1 } : s
+    remember([...(s.pool ?? []), ...(s.fresh ?? []), ...s.shared])
+    // Never swap the movies in the middle of a vote.
+    return untouched(s) ? nextRound(s) : s
   } catch {
-    return { ...start, round: 0 }
+    return nextRound(start)
   }
 }
 
 function useStoreValue() {
+  const { ready, id } = useAuth()
   const [s, set] = useState<Saved>(load)
+  const account = useAccountList(id)
 
   useEffect(() => {
     try {
@@ -64,37 +77,64 @@ function useStoreValue() {
     root.dataset.glass = s.solid ? 'off' : 'on'
   }, [s])
 
+  // Logged in, the table fills with this week's popular titles. Logged out, it goes back to the samples.
+  useEffect(() => {
+    if (!ready) return
+    if (!id) {
+      set((old) => (old.pool && untouched(old) ? { ...old, pool: undefined, fresh: undefined } : old))
+      return
+    }
+    let current = true
+    popularTitles().then((all) => {
+      const good = all.filter((t) => t.poster && t.scene)
+      if (!current || good.length < 10) return
+      set((old) => (!old.pool && untouched(old)
+        ? { ...old, pool: good, shared: old.shared.filter((t) => isReal(t.id)) }
+        : { ...old, fresh: good }))
+    }).catch(() => { /* The table keeps the movies it has. */ })
+    return () => { current = false }
+  }, [ready, id])
+
   return useMemo(() => {
     const patch = (p: Partial<Saved>) => set((old) => ({ ...old, ...p }))
-    const picks = picksFor(s.round)
-    const theirs = friends.flatMap((f) => picks[f.id]!.map((id) => ({ id, by: f.id })))
-    const all = [...theirs, ...s.shared.map((id) => ({ id, by: ME }))]
+    const picks = picksFor(s.round, s.pool)
+    const theirs = friends.flatMap((f) => picks[f.id]!.map((titleId) => ({ id: titleId, by: f.id })))
+    const all = [...theirs, ...s.shared.map((t) => ({ id: t.id, by: ME }))]
+    const items = id ? account.items : s.list
+    const titlesWith = (status: Status) => Object.values(items).filter((x) => x.status === status).map((x) => x.title)
+
+    function put(t: Title, next: Item | null) {
+      if (id) return account.put(t.id, next)
+      set((old) => {
+        const list = { ...old.list }
+        if (next) list[t.id] = next
+        else delete list[t.id]
+        return { ...old, list }
+      })
+    }
+
     return {
       ...s,
+      items,
+      pending: titlesWith('pending'),
+      watched: titlesWith('watched'),
+      loading: account.loading,
+      trouble: account.trouble,
+      reload: account.reload,
       /** What each friend suggests for tonight. */
       picks,
       /** The shared list: every title once, with whoever brought it first. */
       group: all.filter((g, i) => all.findIndex((x) => x.id === g.id) === i),
-      setStatus: (id: string, status: Status | null) =>
-        set((old) => {
-          const next = { ...old.status }
-          if (status) next[id] = status
-          else delete next[id]
-          return { ...old, status: next }
-        }),
-      rate: (id: string, stars: number) =>
-        set((old) => ({ ...old, ratings: { ...old.ratings, [id]: stars }, status: { ...old.status, [id]: 'watched' } })),
-      toggleGroup: (id: string) =>
-        set((old) => ({
-          ...old,
-          shared: old.shared.includes(id) ? old.shared.filter((x) => x !== id) : [...old.shared, id],
-        })),
+      setStatus: (t: Title, status: Status | null) => put(t, status && { ...items[t.id], title: t, status }),
+      rate: (t: Title, rating: number) => put(t, { title: t, status: 'watched', rating }),
+      toggleGroup: (t: Title) =>
+        set((old) => ({ ...old, shared: old.shared.some((x) => x.id === t.id) ? old.shared.filter((x) => x.id !== t.id) : [...old.shared, t] })),
       setVote: (v: Partial<VoteState>) => set((old) => ({ ...old, vote: { ...old.vote, ...v } })),
-      resetVote: () => patch({ vote: newVote, round: s.round + 1 }),
+      resetVote: () => set(nextRound),
       setTheme: (theme: Saved['theme']) => patch({ theme }),
       setSolid: (solid: boolean) => patch({ solid }),
     }
-  }, [s])
+  }, [s, id, account])
 }
 
 const Store = createContext<ReturnType<typeof useStoreValue> | null>(null)

@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { remember, type Title } from './data'
+import { supabase } from './supabase'
+
+export type Status = 'pending' | 'watched'
+export interface Item { title: Title; status: Status; rating?: number }
+export type List = Record<string, Item>
+
+/** The list saved to someone's account. Changes show at once and are undone if they can't be saved. */
+export function useAccountList(id: string | undefined) {
+  const [state, setState] = useState<{ owner: string; items: List }>()
+  const [trouble, setTrouble] = useState('')
+  const owner = useRef(id)
+  owner.current = id
+  // One at a time, so a quick second tap can't be overtaken by the first.
+  const queue = useRef(Promise.resolve())
+
+  const load = useCallback(async () => {
+    if (!id) return
+    const { data, error } = await supabase.from('list_items').select('title, status, rating').order('added_at', { ascending: false })
+    if (owner.current !== id) return
+    if (error) return setTrouble("Couldn't load your list.")
+    const items: List = {}
+    for (const row of data) items[row.title.id] = { title: row.title, status: row.status, rating: row.rating ?? undefined }
+    remember(data.map((row) => row.title))
+    setState({ owner: id, items })
+    setTrouble('')
+  }, [id])
+
+  useEffect(() => { load() }, [load])
+
+  // A failed change is already undone, so its message can go by itself. A list that didn't load keeps its message.
+  const loaded = state?.owner === id
+  useEffect(() => {
+    if (!trouble || !loaded) return
+    const timer = setTimeout(() => setTrouble(''), 7000)
+    return () => clearTimeout(timer)
+  }, [trouble, loaded])
+
+  const items = id && state?.owner === id ? state.items : {}
+
+  function put(titleId: string, next: Item | null) {
+    if (!id) return
+    const before = items[titleId]
+    const show = (item: Item | null | undefined) => setState((old) => {
+      if (old?.owner !== id) return old
+      const { [titleId]: _, ...rest } = old.items
+      return { owner: id, items: item ? (_ ? { ...old.items, [titleId]: item } : { [titleId]: item, ...rest }) : rest }
+    })
+    show(next)
+    queue.current = queue.current.then(async () => {
+      const table = supabase.from('list_items')
+      const { error } = next
+        ? await table.upsert({ title_id: titleId, title: next.title, status: next.status, rating: next.rating ?? null })
+        : await table.delete().eq('title_id', titleId)
+      if (owner.current !== id) return
+      setTrouble(error ? "That wasn't saved. Check your internet, then tap it again." : '')
+      if (error) show(before)
+    })
+  }
+
+  return { items, loading: !!id && state?.owner !== id, trouble: id ? trouble : '', reload: load, put }
+}

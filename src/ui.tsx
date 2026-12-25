@@ -1,7 +1,7 @@
 import type { ReactNode, SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { seatColors, useAuth } from './auth'
-import { friends, image, ME, type Art, type Title } from './data'
+import { friends, image, look, ME, type Art, type Title } from './data'
 
 const paths: Record<string, string> = {
   home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
@@ -44,11 +44,12 @@ const hide = (e: SyntheticEvent<HTMLImageElement>) => { e.currentTarget.hidden =
 
 /** The real poster, over a drawn one that shows while it loads or if it can't. */
 export function Poster({ t, bare = false, children }: { t: Title; bare?: boolean; children?: ReactNode }) {
+  const { art, colors, ink } = look(t)
   return (
-    <span className="poster" style={{ background: t.colors[0], color: t.ink }}>
-      <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Shapes art={t.art} c={t.colors} /></svg>
+    <span className="poster" style={{ background: colors[0], color: ink }}>
+      <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Shapes art={art} c={colors} /></svg>
       {!bare && <span className="poster-name">{t.title}</span>}
-      <img src={image(t.poster, 'w342')} srcSet={`${image(t.poster, 'w342')} 342w, ${image(t.poster, 'w500')} 500w`} sizes="(min-width: 44rem) 11rem, 32vw" alt="" loading="lazy" onError={hide} />
+      {t.poster && <img key={t.poster} src={image(t.poster, 'w342')} srcSet={`${image(t.poster, 'w342')} 342w, ${image(t.poster, 'w500')} 500w`} sizes="(min-width: 44rem) 11rem, 32vw" alt="" loading="lazy" onError={hide} />}
       {children}
     </span>
   )
@@ -58,14 +59,14 @@ export function Poster({ t, bare = false, children }: { t: Title; bare?: boolean
 export function Scene({ t, className = '' }: { t: Title; className?: string }) {
   return (
     <div className={`scene ${className}`} aria-hidden="true">
-      <img key={t.id} src={image(t.scene, 'w780')} srcSet={`${image(t.scene, 'w780')} 780w, ${image(t.scene, 'w1280')} 1280w`} sizes="100vw" alt="" onError={hide} />
+      {t.scene && <img key={t.id} src={image(t.scene, 'w780')} srcSet={`${image(t.scene, 'w780')} 780w, ${image(t.scene, 'w1280')} 1280w`} sizes="100vw" alt="" onError={hide} />}
     </div>
   )
 }
 
 /** Soft light behind the page, taken from the movie in focus. */
 export function Glow({ t }: { t: Title | undefined }) {
-  return <div className="glow" aria-hidden="true">{t && <img key={t.id} src={image(t.poster, 'w342')} alt="" onError={hide} />}</div>
+  return <div className="glow" aria-hidden="true">{t?.poster && <img key={t.id} src={image(t.poster, 'w342')} alt="" onError={hide} />}</div>
 }
 
 /** A leaning wall of posters that fades into the page. */
@@ -73,6 +74,12 @@ export function Wall({ items }: { items: Title[] }) {
   // Shift each row so the same poster never sits under itself.
   const wall = Array.from({ length: 18 }, (_, i) => items[(i + Math.floor(i / 6) * 2) % items.length]!)
   return <div className="wall" aria-hidden="true"><div>{wall.map((t, i) => <Poster key={i} t={t} bare />)}</div></div>
+}
+
+/** "2016, 1 h 56 min" or "2022, 2 seasons" */
+export function facts(t: Title) {
+  const length = t.minutes ? `${t.minutes >= 60 ? `${Math.floor(t.minutes / 60)} h ` : ''}${t.minutes % 60} min` : t.seasons ? `${t.seasons} ${t.seasons === 1 ? 'season' : 'seasons'}` : t.kind
+  return [t.year, length].filter(Boolean).join(', ')
 }
 
 export function PosterLink({ t, note }: { t: Title; note?: ReactNode }) {
