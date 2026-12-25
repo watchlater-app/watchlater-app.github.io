@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FindById } from './FindById'
 import { invitation, pretty } from './ids'
+import { SITE } from './project'
 import { useOnce, usePeople, type Person } from './people'
 import { Undo, type Answered } from './Postcard'
 import { Avatar, Icon, Poster } from './ui'
@@ -43,7 +44,7 @@ export function Friends() {
 
   /** The device's own way to send something, or copied if it has none. */
   async function invite() {
-    const text = invitation(code, location.origin + location.pathname)
+    const text = invitation(code, SITE)
     if (!navigator.share) return copy(text, 'Invitation copied. Paste it in a message to your friend.')
     // Closing the share window is not a problem to report.
     await navigator.share({ text }).catch((e: Error) => { if (e.name !== 'AbortError') copy(text, 'Invitation copied. Paste it in a message to your friend.') })
