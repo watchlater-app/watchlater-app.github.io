@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { byId, friends, groupName, ME, type Title } from './data'
 import { useStore } from './store'
-import { Avatar, Poster } from './ui'
+import { Glow, People, Poster, Scene } from './ui'
 import { afterCuts, candidates, countVotes, MAX_NOMINATIONS, pickWinner, type ByMember } from './vote'
 
 const heads = {
@@ -64,13 +64,18 @@ export function VotePage() {
     const counts = countVotes(left, ballots)
     return (
       <div className="result">
-        <p>{groupName} is watching</p>
-        <h1 ref={heading} tabIndex={-1}>{winner.title}</h1>
+        <Glow t={winner} />
+        <div className="hero result-hero"><Scene t={winner} />
+          <div className="hero-text">
+            <p>{groupName} is watching</p>
+            <h1 ref={heading} tabIndex={-1}>{winner.title}</h1>
+          </div>
+        </div>
         <Link to={`/title/${winner.id}`} className="winner"><Poster t={winner} /></Link>
         {vote.tied && <p>It was a tie, so chance decided.</p>}
-        <ul className="tally">
+        <ul className="tally glass">
           {left.map(byId).filter((t): t is Title => !!t).sort((a, b) => counts[b.id]! - counts[a.id]!).map((t) => (
-            <li key={t.id}><span>{t.title}</span><span>{Object.entries(ballots).filter(([, v]) => v === t.id).map(([who]) => <Avatar key={who} id={who} />)}</span></li>
+            <li key={t.id}><span>{t.title}</span><People ids={Object.entries(ballots).filter(([, v]) => v === t.id).map(([who]) => who)} /></li>
           ))}
         </ul>
         <button className="btn" onClick={resetVote}>Start again</button>
@@ -80,19 +85,20 @@ export function VotePage() {
 
   return (
     <>
+      <Glow t={byId(chosen.at(-1) ?? '') ?? byId(pool[0] ?? '')} />
       <div className="steps"><span>Step {['suggest', 'cut', 'vote'].indexOf(vote.step) + 1} of 3</span><Link to="/group">Finish later</Link></div>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       <p className="hint">{hint}</p>
-      <div className={`grid pick pick-${vote.step}`}>
+      <div className={`grid pick pick-${vote.step} ${pool.length < 5 ? 'few' : ''}`}>
         {pool.map((id) => {
           const t = byId(id)
           if (!t) return null
           const on = chosen.includes(id)
-          const by = friends.filter((f) => f.suggests.includes(id))
+          const by = friends.filter((f) => f.suggests.includes(id)).map((f) => f.id)
+          if (vote.step !== 'suggest' && vote.suggested.includes(id)) by.push(ME)
           return (
             <button key={id} className="pick-one" aria-pressed={on} aria-label={t.title} disabled={vote.step === 'suggest' && !on && vote.suggested.length >= MAX_NOMINATIONS} onClick={() => choose(id)}>
-              <Poster t={t} />
-              <span className="poster-note">{by.map((f) => <Avatar key={f.id} id={f.id} />)}{vote.suggested.includes(id) && vote.step !== 'suggest' && <Avatar id={ME} />}&nbsp;</span>
+              <Poster t={t}><People ids={by} /></Poster>
             </button>
           )
         })}
