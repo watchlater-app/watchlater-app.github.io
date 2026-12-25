@@ -42,7 +42,7 @@ function Shapes({ art, c }: { art: Art; c: [string, string, string] }) {
   }
 }
 
-/** True when this person or their phone asks for less movement. */
+/** True when this person or their device asks for less movement. */
 export const calm = () => document.documentElement.dataset.calm === 'on' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const hide = (e: SyntheticEvent<HTMLImageElement>) => { e.currentTarget.hidden = true }
@@ -101,7 +101,9 @@ export function Shelf({ className = '', label, children }: { className?: string;
   const row = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState({ left: false, right: false })
   function look() {
-    const e = row.current!
+    const e = row.current
+    // The last check can arrive just after the page has gone.
+    if (!e) return
     const left = e.scrollLeft > 8
     const right = e.scrollLeft + e.clientWidth < e.scrollWidth - 8
     setMore((old) => (old.left === left && old.right === right ? old : { left, right }))
