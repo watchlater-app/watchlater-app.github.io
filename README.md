@@ -2,7 +2,7 @@
 
 Keep a list of movies and series, and suggest one to a friend with a note on why they'd like it.
 
-**[Open WatchLater](https://ramadhanadam.github.io/watchlater-app/)**
+**[Open WatchLater](https://watchlater-app.github.io/)**
 
 ![Home, with a series a friend suggested and a note on why](docs/home.jpg)
 
@@ -17,7 +17,7 @@ Keep a list of movies and series, and suggest one to a friend with a note on why
 - **Suggest to a friend:** pick a movie or series, pick a friend, say why. It arrives on their Home like a postcard.
 - **Your collection:** everything you watched, with stars, made for hundreds of titles.
 - **Stats:** your numbers and top rated titles. Private until you show friends.
-- **Alerts:** if you want, a message on your device when a friend suggests something.
+- **Alerts:** if you want, a message on your device when a friend suggests something or wants to add you.
 
 ## How suggesting works
 

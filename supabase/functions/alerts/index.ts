@@ -61,7 +61,7 @@ async function lock(text: string, { p256dh, auth }: Device) {
 /** Returns true if this device no longer wants alerts. */
 async function alertDevice(to: Device, id: string | undefined, sign: CryptoKey, open: string) {
   const device = to.endpoint
-  const claim = `${encode({ typ: 'JWT', alg: 'ES256' })}.${encode({ aud: new URL(device).origin, exp: Math.floor(Date.now() / 1000) + 3600, sub: 'https://ramadhanadam.github.io/watchlater-app/' })}`
+  const claim = `${encode({ typ: 'JWT', alg: 'ES256' })}.${encode({ aud: new URL(device).origin, exp: Math.floor(Date.now() / 1000) + 3600, sub: 'https://watchlater-app.github.io/' })}`
   const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, sign, new TextEncoder().encode(claim))
   const res = await fetch(device, {
     method: 'POST',
