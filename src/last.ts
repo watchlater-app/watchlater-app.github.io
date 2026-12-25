@@ -8,6 +8,8 @@ interface Last {
   groups: { groups: GroupCard[]; group?: GroupState }
   /** Friends, requests and suggestions. */
   circle: Circle
+  /** The notifications they have looked at. */
+  news: string[]
 }
 
 // Change the number when the shape of the data changes, so an old copy is never read.
@@ -33,7 +35,10 @@ export function saveLast<K extends keyof Last>(what: K, owner: string, data: Las
   }
 }
 
+/** Someone used the app here before. */
+export const hasLast = () => localStorage.getItem(key('circle')) !== null
+
 /** For logging out, so the next person on this device sees nothing. */
 export function forgetLast() {
-  for (const what of ['list', 'groups', 'circle'] as const) localStorage.removeItem(key(what))
+  for (const what of ['list', 'groups', 'circle', 'news'] as const) localStorage.removeItem(key(what))
 }

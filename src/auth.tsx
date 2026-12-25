@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { turnOffAlerts } from './alerts'
 import { explain } from './authErrors'
 import { faces, type FaceName } from './Face'
-import { forgetLast } from './last'
-import { resetClient, supabase } from './supabase'
+import { forgetLast, hasLast } from './last'
+import { loginKept, resetClient, supabase } from './supabase'
 
 export const seatColors = { amber: '#d9ad65', coral: '#e58f7b', blue: '#7ca6c7', sage: '#9cc29a', lavender: '#b9a5dc' }
 export type SeatColor = keyof typeof seatColors
@@ -47,14 +47,49 @@ function useAuthValue() {
   const [user, setUser] = useState<User | null>()
   const [saved, setSaved] = useState<Profile & { id: string }>()
   const [guest, setGuest] = useState(() => localStorage.getItem(GUEST) === '1')
+  /** Someone is logged in, but we can't reach the server to be sure. */
+  const [cut, setCut] = useState(false)
+  /** They were logged out without asking for it. */
+  const [ended, setEnded] = useState(false)
+  const was = useRef(false)
+  const leaving = useRef(false)
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
-    return () => data.subscription.unsubscribe()
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        setUser(session.user)
+        setCut(false)
+        setEnded(false)
+        // They have an account, so a logout must never look like an empty list.
+        localStorage.removeItem(GUEST)
+        setGuest(false)
+        was.current = true
+        return
+      }
+      // Bad internet can't renew a login. That is not a logout: their list and alerts stay.
+      if (loginKept()) return setCut(true)
+      setCut(false)
+      setUser(null)
+      // The same logout can be told twice, and the second time nothing is left to go by. So only ever switch this on here.
+      if (leaving.current) setEnded(false)
+      else if (was.current || hasLast()) setEnded(true)
+      was.current = leaving.current = false
+      // However someone was logged out, their list, friends and alerts leave this device too.
+      forgetLast()
+      turnOffAlerts().catch(() => {})
+    })
+    // Renewing a login on bad internet is tried for up to half a minute. Say so sooner; it goes on by itself if it works.
+    const slow = setTimeout(() => { if (loginKept()) setCut(true) }, 6000)
+    return () => { clearTimeout(slow); data.subscription.unsubscribe() }
   }, [])
 
-  // However someone was logged out, their list, friends and alerts leave this device too.
-  useEffect(() => { if (user === null) { forgetLast(); turnOffAlerts().catch(() => {}) } }, [user])
+  const stuck = cut && user === undefined
+  useEffect(() => {
+    if (!stuck) return
+    const again = () => window.location.reload()
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [stuck])
 
   // Says goodbye once, after someone deleted their account.
   const [gone, setGone] = useState(false)
@@ -78,6 +113,10 @@ function useAuthValue() {
     email: user?.email,
     guest,
     gone,
+    cut: stuck,
+    ended,
+    /** True once the name and character are the saved ones. */
+    known: !!user && saved?.id === user.id,
     lookAround: () => { localStorage.setItem(GUEST, '1'); setGuest(true) },
     /** Returns an error to show, 'confirm' if an email link must be opened first, or nothing. */
     signUp: async (profile: Profile, email: string, password: string) => {
@@ -111,10 +150,12 @@ function useAuthValue() {
       if (error) return "That didn't go through. Try again."
       localStorage.removeItem(GUEST)
       setGuest(false)
+      leaving.current = true
       await supabase.auth.signOut({ scope: 'local' })
       setGone(true)
     },
     logOut: async () => {
+      leaving.current = true
       localStorage.removeItem(GUEST)
       setGuest(false)
       await supabase.auth.signOut({ scope: 'local' })
