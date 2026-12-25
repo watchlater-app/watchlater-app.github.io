@@ -1,7 +1,7 @@
 {
   "name": "WatchLater",
   "short_name": "WatchLater",
-  "description": "Pick tonight's movie with your friends.",
+  "description": "Suggest movies to friends and say why. They decide.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

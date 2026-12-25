@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { newReset, seatColors, sendCode, useAuth, type Profile, type SeatColor } from './auth'
 import { titles } from './data'
 import { Face, faces, type FaceName } from './Face'
-import { afterDoor } from './GroupPages'
 import { Glow, Icon, Wall } from './ui'
 
 /** The way in: a glass ticket with an empty seat, lying on the group's posters. */
@@ -37,13 +36,13 @@ export function Welcome() {
   return (
     <Door className="welcome" ticket={
       <div className="seat-ticket four glass" aria-hidden="true">
-        <div><small>WatchLater</small><strong>Your next movie night</strong></div>
+        <div><small>WatchLater</small><strong>Movies from friends</strong></div>
         <div className="stub"><Seat /><Seat /><Seat /><Seat /></div>
       </div>
     }>
       {gone && <p className="farewell" role="status">Your account is deleted.</p>}
-      <h1>Choose tonight's movie with your friends</h1>
-      <p>Save movies, cross out what you don't want, and vote together.</p>
+      <h1>A friend knows what you'd like</h1>
+      <p>Suggest a movie or series, say why, and let them decide. Keep your own list and see where to watch.</p>
       <Link className="btn main wide" to="/join">Create account</Link>
       <Link className="btn wide" to="/login">Log in</Link>
       <button className="quiet" onClick={lookAround}>Look around first</button>
@@ -124,7 +123,7 @@ export function Join() {
   const [face, setFace] = useState(() => pick(faces))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const { busy, problem, submit } = useSubmit(() => signUp({ name: name.trim(), color, face }, email.trim(), password), () => go(afterDoor(), { replace: true }))
+  const { busy, problem, submit } = useSubmit(() => signUp({ name: name.trim(), color, face }, email.trim(), password), () => go('/', { replace: true }))
   const ticket = <SeatTicket top="Your seat" main={name.trim() || 'Your name'} who={{ color, face }} />
 
   if (problem === 'confirm') {
@@ -174,7 +173,7 @@ export function Login() {
   const go = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const { busy, problem, submit } = useSubmit(() => logIn(email.trim(), password), () => go(afterDoor(), { replace: true }))
+  const { busy, problem, submit } = useSubmit(() => logIn(email.trim(), password), () => go('/', { replace: true }))
   return (
     <Door ticket={<SeatTicket top="Your seat" main="Welcome back" />} back={() => go('/')}>
       <h1>Log in</h1>
@@ -199,7 +198,7 @@ export function Forgot() {
   const [password, setPassword] = useState('')
   const [reset, setReset] = useState(() => newReset())
   const ask = useSubmit(() => sendCode(email.trim()), () => setSent(true))
-  const save = useSubmit(async () => (await reset(email.trim(), code, password)) ?? (await logIn(email.trim(), password)), () => go(afterDoor(), { replace: true }))
+  const save = useSubmit(async () => (await reset(email.trim(), code, password)) ?? (await logIn(email.trim(), password)), () => go('/', { replace: true }))
   const again = () => { setReset(() => newReset()); setCode(''); setSent(false) }
 
   if (!sent) {

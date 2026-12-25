@@ -52,12 +52,11 @@ export function AccountSettings({ me }: { me: Profile }) {
           <button className="btn main save" disabled={busy}>Change password</button>
         </form>
         {answer('password')}
-        <p className="empty">Write it down somewhere safe. A forgotten password can't be reset yet.</p>
+        <p className="empty">If you ever forget it, we can email you a code to set a new one.</p>
       </details>
       <details className="manage">
         <summary>Delete account</summary>
-        <p>This deletes your login, list, ratings and friends, and takes you out of your groups. It can't be undone.</p>
-        <p className="empty">Your groups carry on without you. Movies you shared stay there, without your name.</p>
+        <p>This deletes your login, list, ratings, friends and suggestions. It can't be undone.</p>
         <form onSubmit={async (e) => { if (await send(e, 'delete', () => deleteAccount(last), '')) { setLook({ services: [] }); go('/', { replace: true }) } }}>
           <Password id="last-password" label="Your password" value={last} onChange={setLast} />
           <button className="btn danger save" disabled={busy}>{busy ? 'Deleting…' : 'Delete my account'}</button>

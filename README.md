@@ -1,6 +1,6 @@
 # WatchLater
 
-Keep a list of movies and series, share it with friends, and vote on what to watch tonight.
+Keep a list of movies and series, and suggest one to a friend with a note on why they'd like it.
 
 **[Open WatchLater](https://ramadhanadam.github.io/watchlater-app/)**
 
@@ -14,16 +14,15 @@ Keep a list of movies and series, share it with friends, and vote on what to wat
 
 - **Your list:** save movies and series, mark what you've watched and rate it. Only you can see it.
 - **Where to watch:** every movie shows the services that have it, free ones first. New ones help you find a cinema.
-- **Groups:** send friends an invite link and share one list, up to ten people.
-- **Movie night:** choose together, without the endless "I don't mind, you pick".
+- **Suggest to a friend:** pick a movie or series, pick a friend, say why. It arrives on their Home like a postcard.
 
-## How a movie night works
+## How suggesting works
 
-1. Everyone suggests a movie or two.
-2. Everyone can cross one out, until two are left.
-3. Everyone votes. A tie is settled by chance.
+1. Your friend sees the movie, your name and your note.
+2. They choose **Add to my list**, **Seen it** or **Not for me**.
+3. You see if they added or watched it. A "Not for me" stays private.
 
-Nobody has to be online at the same time, and nobody sees the votes early.
+Only people who accepted you as a friend can get your suggestions, or send you theirs.
 
 ## Run it yourself
 
@@ -32,7 +31,7 @@ npm install
 npm run dev
 ```
 
-It is made with React and TypeScript. [Supabase](https://supabase.com/) keeps the accounts, lists and votes, and [TMDB](https://www.themoviedb.org/) provides the movies. `npm test` runs the tests, and every push to `main` publishes the site.
+It is made with React and TypeScript. [Supabase](https://supabase.com/) keeps the accounts, lists and suggestions, and [TMDB](https://www.themoviedb.org/) provides the movies. `npm test` runs the tests, and every push to `main` publishes the site.
 
 ## Credits
 
