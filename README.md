@@ -15,6 +15,9 @@ Keep a list of movies and series, and suggest one to a friend with a note on why
 - **Your list:** save movies and series, mark what you've watched and rate it. Only you can see it.
 - **Where to watch:** every movie shows the services that have it, free ones first. New ones help you find a cinema.
 - **Suggest to a friend:** pick a movie or series, pick a friend, say why. It arrives on their Home like a postcard.
+- **Your collection:** everything you watched, with stars, made for hundreds of titles.
+- **Stats:** your numbers and top rated titles. Private until you show friends.
+- **Alerts:** if you want, a message on your device when a friend suggests something.
 
 ## How suggesting works
 
