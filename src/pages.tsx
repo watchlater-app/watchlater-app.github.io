@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { byId, friends, groupName, ME, titles, type Title } from './data'
 import { useStore } from './store'
+import { Table } from './Table'
+import { Ticket } from './Ticket'
 import { candidates } from './vote'
 import { Avatar, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars } from './ui'
 
@@ -13,12 +15,18 @@ function names(ids: string[]) {
   return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]
 }
 
+const suggestedBy = (id: string) => friends.filter((f) => f.suggests.includes(id)).map((f) => f.id)
+const voteButton = { suggest: 'Join the vote', cut: 'Finish your vote', vote: 'Finish your vote', result: "See tonight's ticket" }
+
 export function Home() {
   const s = useStore()
   const [focus, setFocus] = useState(suggested[0]!)
+  // The posters are dealt onto the table once per visit, not every time Home opens.
+  const [deal] = useState(() => !sessionStorage.getItem('dealt'))
+  useEffect(() => sessionStorage.setItem('dealt', '1'), [])
   const winner = byId(s.vote.winner ?? '')
   const t = winner ?? focus
-  const fans = friends.filter((f) => f.suggests.includes(t.id)).map((f) => f.id)
+  const fans = suggestedBy(t.id)
   const waiting = titles.filter((x) => s.status[x.id] === 'pending')
   const fromFriends = s.group.filter((g) => g.by !== ME && !s.status[g.id])
 
@@ -27,18 +35,16 @@ export function Home() {
       <Glow t={t} />
       <section className="hero home-hero">
         <Scene t={t} />
-        <header><span className="brand">WatchLater</span><Link to="/group" aria-label={groupName}><People ids={everyone} /></Link></header>
+        <header><span className="brand">WatchLater</span><Link className="club glass" to="/group"><People ids={everyone} />{groupName}</Link></header>
         <div className="hero-text">
-          <h1>{winner ? `Tonight: ${winner.title}` : 'What are we watching tonight?'}</h1>
-          {!winner && (
+          <h1>{winner ? 'Tonight is decided' : 'What are we watching tonight?'}</h1>
+          {winner ? <Ticket t={winner} vote={s.vote} /> : (
             <>
-              <p className="who" aria-live="polite"><People ids={fans} /><span>{names(fans)} {fans.length > 1 ? 'want' : 'wants'} <strong>{t.title}</strong></span></p>
-              <div className="strip" role="group" aria-label="Suggested for tonight">
-                {suggested.map((x) => <button key={x.id} aria-pressed={x.id === t.id} aria-label={x.title} onClick={() => setFocus(x)}><Poster t={x} bare /></button>)}
-              </div>
+              <Table className={deal ? 'deal' : ''} items={suggested} chosen={[t.id]} by={suggestedBy} onPick={setFocus} label="Suggested for tonight" />
+              <p className="who" aria-live="polite"><People ids={fans} /><span>{names(fans)} picked <Link to={`/title/${t.id}`}>{t.title}</Link></span></p>
             </>
           )}
-          <Link className="btn main" to="/vote">{winner ? 'See the result' : s.vote.step === 'suggest' ? 'Join the vote' : 'Finish your vote'}</Link>
+          <Link className="btn main wide" to="/vote">{voteButton[s.vote.step]}</Link>
         </div>
       </section>
 
@@ -100,6 +106,7 @@ export function TitlePage() {
       <div className="hero title-hero">
         <Scene t={t} />
         <button className="glass round" onClick={() => (window.history.state?.idx > 0 ? go(-1) : go('/'))} aria-label="Back"><Icon name="back" /></button>
+        {inGroup && <span className="brought glass"><Avatar id={inGroup.by} />{person(inGroup.by).name} brought this</span>}
       </div>
       <div className="sheet">
         <div className="title-head">
@@ -147,24 +154,20 @@ export function Group() {
         <div className="hero-text">
           <h1>{groupName}</h1>
           <p className="who"><People ids={everyone} /><span>{names(everyone)}</span></p>
-          <Link className="btn main" to="/vote">Choose tonight's movie</Link>
+          <Link className="btn main" to="/vote">{s.vote.step === 'suggest' ? "Choose tonight's movie" : voteButton[s.vote.step]}</Link>
         </div>
       </section>
-      <h2>Shared list</h2>
-      {s.group.length ? (
-        <ul className="list">
-          {s.group.map((g) => {
-            const t = byId(g.id)
-            return t && (
-              <li key={g.id}><Link to={`/title/${t.id}`}>
-                <Poster t={t} bare />
-                <span><strong>{t.title}</strong><small>{t.year}, {t.genres.join(', ')}</small><small className="who"><Avatar id={g.by} />{person(g.by).name} added this</small></span>
-                {s.status[t.id] === 'watched' && <span className="tag">Seen</span>}
-              </Link></li>
-            )
-          })}
-        </ul>
-      ) : <p className="empty">Nothing here yet. <Link to="/search">Add the first one</Link></p>}
+      {shared.length ? everyone.map((who) => {
+        const theirs = s.group.filter((g) => g.by === who).map((g) => byId(g.id)).filter((t): t is Title => !!t)
+        return theirs.length > 0 && (
+          <section key={who} className="brings">
+            <h2><Avatar id={who} />{person(who).name} brought</h2>
+            <div className="row">
+              {theirs.map((t) => <PosterLink key={t.id} t={t} note={<span><b>{t.title}</b><br />{t.genres[0]}{s.status[t.id] === 'watched' && <span className="tag">, seen</span>}</span>} />)}
+            </div>
+          </section>
+        )
+      }) : <p className="empty">Nothing here yet. <Link to="/search">Add the first one</Link></p>}
     </>
   )
 }
