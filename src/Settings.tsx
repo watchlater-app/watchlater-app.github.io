@@ -1,10 +1,15 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth, type Profile } from './auth'
 import { Colours, Faces, Password } from './Door'
+import { useStore } from './store'
 
-/** Your name, character and password. Closed until you need them. */
+/** Your name, character, password and the way out. Closed until you need them. */
 export function AccountSettings({ me }: { me: Profile }) {
-  const { saveProfile, changePassword } = useAuth()
+  const { saveProfile, changePassword, deleteAccount } = useAuth()
+  const { setLook } = useStore()
+  const go = useNavigate()
+  const [last, setLast] = useState('')
   const [name, setName] = useState(me.name)
   const [color, setColor] = useState(me.color)
   const [face, setFace] = useState(me.face)
@@ -48,6 +53,16 @@ export function AccountSettings({ me }: { me: Profile }) {
         </form>
         {answer('password')}
         <p className="empty">Write it down somewhere safe. A forgotten password can't be reset yet.</p>
+      </details>
+      <details className="manage">
+        <summary>Delete account</summary>
+        <p>This deletes your login, list, ratings and friends, and takes you out of your groups. It can't be undone.</p>
+        <p className="empty">Your groups carry on without you. Movies you shared stay there, without your name.</p>
+        <form onSubmit={async (e) => { if (await send(e, 'delete', () => deleteAccount(last), '')) { setLook({ services: [] }); go('/', { replace: true }) } }}>
+          <Password id="last-password" label="Your password" value={last} onChange={setLast} />
+          <button className="btn danger save" disabled={busy}>{busy ? 'Deleting…' : 'Delete my account'}</button>
+        </form>
+        {answer('delete')}
       </details>
     </>
   )

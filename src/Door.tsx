@@ -33,7 +33,7 @@ function SeatTicket({ top, main, who }: { top: string; main: string; who?: Omit<
 }
 
 export function Welcome() {
-  const { lookAround } = useAuth()
+  const { lookAround, gone } = useAuth()
   return (
     <Door className="welcome" ticket={
       <div className="seat-ticket four glass" aria-hidden="true">
@@ -41,6 +41,7 @@ export function Welcome() {
         <div className="stub"><Seat /><Seat /><Seat /><Seat /></div>
       </div>
     }>
+      {gone && <p className="farewell" role="status">Your account is deleted.</p>}
       <h1>Choose tonight's movie with your friends</h1>
       <p>Save movies, cross out what you don't want, and vote together.</p>
       <Link className="btn main wide" to="/join">Create account</Link>

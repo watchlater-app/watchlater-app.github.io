@@ -26,6 +26,10 @@ function useAuthValue() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  // Says goodbye once, after someone deleted their account.
+  const [gone, setGone] = useState(false)
+  useEffect(() => { if (user) setGone(false) }, [user])
+
   const id = user?.id
   useEffect(() => {
     if (!id) return
@@ -43,6 +47,7 @@ function useAuthValue() {
     id,
     email: user?.email,
     guest,
+    gone,
     lookAround: () => { localStorage.setItem(GUEST, '1'); setGuest(true) },
     /** Returns an error to show, 'confirm' if an email link must be opened first, or nothing. */
     signUp: async (profile: Profile, email: string, password: string) => {
@@ -67,6 +72,17 @@ function useAuthValue() {
       if (check.error) return check.error.code === 'invalid_credentials' ? 'Your current password is wrong.' : explain(check.error)
       const { error } = await supabase.auth.updateUser({ password, current_password: old })
       return error ? explain(error) : undefined
+    },
+    /** Deletes the account for good. Asks for the password first, like changing it. */
+    deleteAccount: async (password: string) => {
+      const check = await supabase.auth.signInWithPassword({ email: user!.email!, password })
+      if (check.error) return check.error.code === 'invalid_credentials' ? 'That password is wrong. Nothing was deleted.' : explain(check.error)
+      const { error } = await supabase.rpc('delete_account')
+      if (error) return "That didn't go through. Try again."
+      localStorage.removeItem(GUEST)
+      setGuest(false)
+      await supabase.auth.signOut({ scope: 'local' })
+      setGone(true)
     },
     logOut: async () => {
       localStorage.removeItem(GUEST)

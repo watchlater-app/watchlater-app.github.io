@@ -391,6 +391,7 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 .add-friend input { text-transform: uppercase; }
 .said { min-height: 1.5rem; margin: 0.625rem 0; color: var(--muted); font-size: calc(0.938rem * var(--type)); }
 .pair { display: flex; gap: 0.5rem; }
+.farewell { font-weight: 650; }
 .btn.danger { border-color: var(--danger); color: var(--danger); }
 .quiet.inline { display: inline; margin: 0; padding: 0 0.25rem; }
 .account { border: 0; }

@@ -10,6 +10,8 @@ This is an early version. Without an account you see 12 sample titles, and your 
 
 Everyone gets a friend ID to share. Typing one shows the name and character it belongs to, and only the full ID works. You become friends only after the other person accepts. Nobody can search for people, and nobody sees your email. The rules are in `supabase/migrations`.
 
+You can delete your account under You. Your login, list, ratings and friends go with it. Your groups carry on, and movies you shared stay there without your name.
+
 ## Groups
 
 Start a group and send its invite link. Up to ten people share a list and choose movies together. Everyone in a group sees the others' names and characters. The owner can make a new link, and the old one stops working.
@@ -30,7 +32,6 @@ Nobody has to be there at the same time. Once two people have done a step, anyon
 
 ## Next
 
-- Which episode you're on
 - Resetting a forgotten password
 
 ## Run it
