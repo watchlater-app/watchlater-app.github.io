@@ -95,7 +95,7 @@ function Alerts() {
       <h2>Alerts</h2>
       {canAlert
         ? <label className="line switch"><span>Tell me when a friend suggests something<small>On this device, even when WatchLater is closed</small></span><input type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => turn(e.target.checked)} /></label>
-        : <p className="empty">This browser can't show alerts. On an iPhone or iPad, add WatchLater to your Home Screen and open it from there.</p>}
+        : <p className="empty">This browser can't show alerts. On an iPhone or iPad, add WatchLater to your Home Screen and open it from there. <Link to="/me">See how on You</Link></p>}
       {problem && <p className="problem" role="alert">{problem}</p>}
     </>
   )

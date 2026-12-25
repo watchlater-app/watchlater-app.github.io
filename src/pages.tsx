@@ -9,6 +9,7 @@ import { Corridor, RoomHead, roomOf, rooms, type Room } from './Rooms'
 import { AccountSettings } from './Settings'
 import { Table } from './Table'
 import { listNames } from './nightRules'
+import { Install } from './Install'
 import { cards, useOnce, usePeople } from './people'
 import { FromFriends, Postcard, Suggest } from './Postcard'
 import { aboutTitle, findTitles, popularTitles, roomTitles, type More } from './tmdb'
@@ -327,6 +328,7 @@ export function Me() {
       <label className="line switch"><span>Hide plots<small>Descriptions stay closed until you open them</small></span><input type="checkbox" role="switch" checked={s.hidePlots} onChange={(e) => s.setLook({ hidePlots: e.target.checked })} /></label>
       <label className="line switch"><span>Less movement<small>Nothing slides or bounces</small></span><input type="checkbox" role="switch" checked={s.calm} onChange={(e) => s.setLook({ calm: e.target.checked })} /></label>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
+      <Install />
       <p className="empty">{id ? 'Only you can see your list and ratings. A friend only sees if you added or watched something they suggested, and your stats if you open them.' : 'Without an account, your list is saved only in this browser.'}</p>
       <p className="credit"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" />Posters and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </>

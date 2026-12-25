@@ -566,3 +566,9 @@ form.suggest { padding: 1.125rem; border-radius: 1rem; background: var(--raised)
   .stats-hero h1, .stats-hero .numbers { grid-column: 1; }
   .stats-hero .fan { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* Installing it */
+.install p { margin: 0 0 0.75rem; color: var(--muted); }
+.install dl { margin: 0; }
+.install dt { font-weight: 650; }
+.install dd { margin: 0.125rem 0 0.875rem; color: var(--muted); }
