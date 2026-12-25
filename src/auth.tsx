@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { User } from '@supabase/supabase-js'
 import { explain } from './authErrors'
 import { faces, type FaceName } from './Face'
+import { forgetLast } from './last'
 import { resetClient, supabase } from './supabase'
 
 export const seatColors = { amber: '#d9ad65', coral: '#e58f7b', blue: '#7ca6c7', sage: '#9cc29a', lavender: '#b9a5dc' }
@@ -50,6 +51,9 @@ function useAuthValue() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  // However someone was logged out, their list and groups leave this device too.
+  useEffect(() => { if (user === null) forgetLast() }, [user])
 
   // Says goodbye once, after someone deleted their account.
   const [gone, setGone] = useState(false)
