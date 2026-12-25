@@ -57,11 +57,11 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers })
   if (req.method !== 'GET' && req.method !== 'POST') return reply(405, { error: 'Only GET and POST' })
   try {
+    if (req.method === 'GET') return reply(200, { key: (await getKey()).open })
+
     const me = await fetch(`${url}/auth/v1/user`, { headers: { authorization: req.headers.get('authorization') ?? '', apikey: req.headers.get('apikey') ?? '' } })
     if (!me.ok) return reply(401, { error: 'Log in first' })
     const { id } = await me.json()
-    if (req.method === 'GET') return reply(200, { key: (await getKey()).open })
-
     const { friend, title } = await req.json().catch(() => ({}))
     if (!/^[0-9a-f-]{36}$/.test(friend) || !/^(movie|tv)-\d{1,9}$/.test(title)) return reply(400, { error: 'Ask with friend and title' })
     const devices = await ask<string[]>('claim_alert', { sender: id, friend, wanted: title })
