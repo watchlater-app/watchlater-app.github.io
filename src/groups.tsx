@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useAuth, type SeatColor } from './auth'
+import { useAuth, type Profile } from './auth'
 import { ME, remember, type Title } from './data'
 import { supabase } from './supabase'
 import { meet } from './ui'
 
-export interface Person { id: string; name: string; color: SeatColor }
+export interface Person extends Profile { id: string }
 export interface Seat extends Person { away: boolean; suggested: string[]; cut: string | null; voted: boolean; ballot: string | null }
 export type Step = 'suggest' | 'cut' | 'vote' | 'done'
 export interface Night {

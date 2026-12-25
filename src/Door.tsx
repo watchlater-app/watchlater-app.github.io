@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { seatColors, useAuth, type SeatColor } from './auth'
+import { seatColors, useAuth, type Profile, type SeatColor } from './auth'
 import { titles } from './data'
+import { Face, faces, type FaceName } from './Face'
 import { afterDoor } from './GroupPages'
 import { Glow, Icon, Wall } from './ui'
 
@@ -18,16 +19,15 @@ export function Door({ ticket, back, className = '', children }: { ticket: React
   )
 }
 
-export function Seat({ name = '', color }: { name?: string; color?: SeatColor }) {
-  const letter = name.trim()[0]?.toUpperCase()
-  return <span className={`seat ${letter ? 'taken' : ''}`} style={letter && color ? { background: seatColors[color] } : undefined}>{letter && <span key={letter + color}>{letter}</span>}</span>
+export function Seat({ who }: { who?: Omit<Profile, 'name'> }) {
+  return <span className={`seat ${who ? 'taken' : ''}`}>{who && <Face key={who.face + who.color} face={who.face} color={seatColors[who.color]} />}</span>
 }
 
-function SeatTicket({ top, main, name, color }: { top: string; main: string; name?: string; color?: SeatColor }) {
+function SeatTicket({ top, main, who }: { top: string; main: string; who?: Omit<Profile, 'name'> }) {
   return (
     <div className="seat-ticket glass" aria-hidden="true">
       <div><small>{top}</small><strong>{main}</strong></div>
-      <div className="stub"><Seat name={name} color={color} /></div>
+      <div className="stub"><Seat who={who} /></div>
     </div>
   )
 }
@@ -101,16 +101,30 @@ export function Colours({ value, onChange }: { value: SeatColor; onChange: (c: S
   )
 }
 
+export function Faces({ value, color, onChange }: { value: FaceName; color: SeatColor; onChange: (f: FaceName) => void }) {
+  return (
+    <fieldset className="faces">
+      <legend>Who is in your seat?</legend>
+      {faces.map((f) => (
+        <label key={f}><input type="radio" name="face" checked={f === value} onChange={() => onChange(f)} /><span className="sr">{f}</span><Face face={f} color={seatColors[color]} /></label>
+      ))}
+    </fieldset>
+  )
+}
+
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!
+
 export function Join() {
   const { signUp } = useAuth()
   const go = useNavigate()
   const [step, setStep] = useState<'seat' | 'login'>('seat')
   const [name, setName] = useState('')
-  const [color, setColor] = useState<SeatColor>('amber')
+  const [color, setColor] = useState(() => pick(Object.keys(seatColors) as SeatColor[]))
+  const [face, setFace] = useState(() => pick(faces))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const { busy, problem, submit } = useSubmit(() => signUp({ name: name.trim(), color }, email.trim(), password), () => go(afterDoor(), { replace: true }))
-  const ticket = <SeatTicket top="Your seat" main={name.trim() || 'Your name'} name={name} color={color} />
+  const { busy, problem, submit } = useSubmit(() => signUp({ name: name.trim(), color, face }, email.trim(), password), () => go(afterDoor(), { replace: true }))
+  const ticket = <SeatTicket top="Your seat" main={name.trim() || 'Your name'} who={{ color, face }} />
 
   if (problem === 'confirm') {
     return (
@@ -131,6 +145,7 @@ export function Join() {
             <label htmlFor="name">The name your friends will see</label>
             <div className="field"><input id="name" value={name} onChange={(e) => setName(e.target.value)} required pattern=".*\S.*" title="Type at least one letter" maxLength={24} autoComplete="given-name" enterKeyHint="next" /></div>
           </div>
+          <Faces value={face} color={color} onChange={setFace} />
           <Colours value={color} onChange={setColor} />
           <button className="btn main wide">Next</button>
         </form>

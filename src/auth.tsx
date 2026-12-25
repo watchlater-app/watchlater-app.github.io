@@ -1,18 +1,19 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { explain } from './authErrors'
+import { faces, type FaceName } from './Face'
 import { supabase } from './supabase'
 
 export const seatColors = { amber: '#d9ad65', coral: '#e58f7b', blue: '#7ca6c7', sage: '#9cc29a', lavender: '#b9a5dc' }
 export type SeatColor = keyof typeof seatColors
-export interface Profile { name: string; color: SeatColor }
+export interface Profile { name: string; color: SeatColor; face: FaceName }
 
 const GUEST = 'watchlater-guest'
 
 /** What the person typed when they signed up. It covers the moment before the saved profile arrives. */
 function typed(user: User): Profile {
-  const { name, color } = user.user_metadata
-  return { name: String(name || 'Friend'), color: color in seatColors ? color : 'amber' }
+  const { name, color, face } = user.user_metadata
+  return { name: String(name || 'Friend'), color: color in seatColors ? color : 'amber', face: faces.includes(face) ? face : 'beanie' }
 }
 
 function useAuthValue() {
@@ -29,7 +30,7 @@ function useAuthValue() {
   useEffect(() => {
     if (!id) return
     let current = true
-    supabase.from('profiles').select('id, name, color').eq('id', id).maybeSingle().then(({ data }) => {
+    supabase.from('profiles').select('id, name, color, face').eq('id', id).maybeSingle().then(({ data }) => {
       if (current && data) setSaved(data)
     })
     return () => { current = false }
@@ -53,7 +54,7 @@ function useAuthValue() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       return error ? explain(error) : undefined
     },
-    /** Changes the name and colour friends see. */
+    /** Changes the name, character and colour friends see. */
     saveProfile: async (profile: Profile) => {
       if (!id) return
       const { error } = await supabase.from('profiles').update(profile).eq('id', id)

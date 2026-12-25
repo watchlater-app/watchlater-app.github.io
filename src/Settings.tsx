@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth, type Profile } from './auth'
 import { countries } from './countries'
-import { Colours, Password } from './Door'
+import { Colours, Faces, Password } from './Door'
 import { useStore } from './store'
 
-/** Your name, colour and password. Closed until you need them. */
+/** Your name, character and password. Closed until you need them. */
 export function AccountSettings({ me }: { me: Profile }) {
   const { saveProfile, changePassword } = useAuth()
   const [name, setName] = useState(me.name)
   const [color, setColor] = useState(me.color)
+  const [face, setFace] = useState(me.face)
   const [old, setOld] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -28,14 +29,15 @@ export function AccountSettings({ me }: { me: Profile }) {
   return (
     <>
       <details className="manage">
-        <summary>Name and colour</summary>
-        <form onSubmit={(e) => send(e, 'profile', () => saveProfile({ name: name.trim(), color }), 'Saved. Your friends see it too.')}>
+        <summary>Name and character</summary>
+        <form onSubmit={(e) => send(e, 'profile', () => saveProfile({ name: name.trim(), color, face }), 'Saved. Your friends see it too.')}>
           <div className="labelled">
             <label htmlFor="my-name">The name your friends see</label>
             <div className="field"><input id="my-name" value={name} onChange={(e) => setName(e.target.value)} required pattern=".*\S.*" maxLength={24} autoComplete="given-name" /></div>
           </div>
+          <Faces value={face} color={color} onChange={setFace} />
           <Colours value={color} onChange={setColor} />
-          <button className="btn main save" disabled={busy || !name.trim() || (name.trim() === me.name && color === me.color)}>Save</button>
+          <button className="btn main save" disabled={busy || !name.trim() || (name.trim() === me.name && color === me.color && face === me.face)}>Save</button>
         </form>
         {answer('profile')}
       </details>

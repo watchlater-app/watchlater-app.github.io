@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { seatColors, type SeatColor } from './auth'
+import { seatColors, type Profile } from './auth'
+import { Face } from './Face'
 import { supabase } from './supabase'
 
-interface Person { id: string; name: string; color: SeatColor }
+interface Person extends Profile { id: string }
 
 const answers: Record<string, string> = {
   asked: 'Request sent. You will see each other once they accept.',
@@ -26,7 +27,7 @@ export function Friends({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     const [people, links] = await Promise.all([
-      supabase.from('profiles').select('id, name, color, code').order('name'),
+      supabase.from('profiles').select('id, name, color, face, code').order('name'),
       supabase.from('friendships').select('from_id, to_id, accepted'),
     ])
     setFailed(!!(people.error || links.error))
@@ -77,7 +78,7 @@ export function Friends({ id }: { id: string }) {
     }
   }
 
-  const face = (p: Person) => <span className="who"><span className="avatar" aria-hidden="true" style={{ background: seatColors[p.color] }}>{p.name[0]?.toUpperCase()}</span>{p.name}</span>
+  const face = (p: Person) => <span className="who"><span className="avatar" aria-hidden="true"><Face face={p.face} color={seatColors[p.color]} /></span>{p.name}</span>
 
   return (
     <section>

@@ -1,7 +1,8 @@
 import type { ReactNode, SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { seatColors, useAuth, type SeatColor } from './auth'
+import { seatColors, useAuth, type Profile } from './auth'
 import { friends, image, look, ME, type Art, type Title } from './data'
+import { Face, type FaceName } from './Face'
 
 const paths: Record<string, string> = {
   home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
@@ -100,21 +101,21 @@ export function SceneLink({ t, by }: { t: Title; by: string }) {
   )
 }
 
-const met = new Map<string, { name: string; color: string }>(friends.map((f) => [f.id, f]))
-/** Remembers people from your groups, so any page can show their name and colour. */
-export function meet(people: { id: string; name: string; color: SeatColor }[]) {
-  for (const p of people) met.set(p.id, { name: p.name, color: seatColors[p.color] })
+const met = new Map<string, { name: string; color: string; face?: FaceName }>(friends.map((f) => [f.id, f]))
+/** Remembers people from your groups, so any page can show their name and character. */
+export function meet(people: (Profile & { id: string })[]) {
+  for (const p of people) met.set(p.id, { ...p, color: seatColors[p.color] })
 }
 
 export function person(id: string) {
-  return id === ME ? { name: 'You', color: 'var(--accent)' } : met.get(id) ?? { name: 'Someone', color: 'var(--muted)' }
+  return id === ME ? { name: 'You', color: seatColors.amber, face: 'ghost' as FaceName } : met.get(id) ?? { name: 'Someone', color: '#8a979c', face: undefined }
 }
 
 export function Avatar({ id }: { id: string }) {
   const { me } = useAuth()
   const p = person(id)
-  const mine = id === ME && me
-  return <span className="avatar" style={{ background: mine ? seatColors[me.color] : p.color }} title={p.name} aria-label={p.name} role="img">{(mine ? me.name : p.name)[0]?.toUpperCase()}</span>
+  const { color, face } = id === ME && me ? { color: seatColors[me.color], face: me.face } : p
+  return <span className="avatar" title={p.name} aria-label={p.name} role="img"><Face face={face} color={color} /></span>
 }
 
 export function People({ ids }: { ids: string[] }) {

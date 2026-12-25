@@ -137,7 +137,7 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'name', g.name,
     'full', (select count(*) from public.members m where m.group_id = g.id) >= 10,
-    'people', (select jsonb_agg(jsonb_build_object('name', p.name, 'color', p.color) order by m.joined_at)
+    'people', (select jsonb_agg(jsonb_build_object('name', p.name, 'color', p.color, 'face', p.face) order by m.joined_at)
                from public.members m join public.profiles p on p.id = m.user_id where m.group_id = g.id))
   from public.groups g where g.invite = code
 $$;
@@ -343,7 +343,7 @@ language sql stable security definer set search_path = '' as $$
     'titles', coalesce((select jsonb_agg(t.title order by t.first_at) from (
       select (array_agg(title order by at))[1] title, min(at) first_at from public.suggestions where round_id = x.id group by title_id) t), '[]'),
     'seats', coalesce((select jsonb_agg(jsonb_build_object(
-      'id', s.user_id, 'name', p.name, 'color', p.color, 'away', s.away, 'cut', s.cut, 'voted', s.ballot is not null,
+      'id', s.user_id, 'name', p.name, 'color', p.color, 'face', p.face, 'away', s.away, 'cut', s.cut, 'voted', s.ballot is not null,
       'ballot', case when x.step = 'done' or s.user_id = auth.uid() then s.ballot end,
       'suggested', coalesce((select jsonb_agg(title_id order by at) from public.suggestions g where g.round_id = x.id and g.user_id = s.user_id), '[]')
     ) order by s.seated_at) from public.seats s join public.profiles p on p.id = s.user_id where s.round_id = x.id), '[]'))
@@ -355,7 +355,7 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', g.id, 'name', g.name,
     'step', (select step from public.rounds r where r.group_id = g.id and r.step <> 'done'),
-    'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color) order by x.joined_at)
+    'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'face', p.face) order by x.joined_at)
                from public.members x join public.profiles p on p.id = x.user_id where x.group_id = g.id)
   ) order by m.joined_at), '[]')
   from public.members m join public.groups g on g.id = m.group_id where m.user_id = auth.uid()
@@ -367,7 +367,7 @@ begin
   perform public.member_of(g);
   return (select jsonb_build_object(
     'id', x.id, 'name', x.name, 'owner', x.owner, 'invite', x.invite, 'most', public.most_suggestions(g),
-    'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color) order by m.joined_at)
+    'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'color', p.color, 'face', p.face) order by m.joined_at)
                from public.members m join public.profiles p on p.id = m.user_id where m.group_id = g),
     'shared', coalesce((select jsonb_agg(jsonb_build_object('title', s.title, 'by', s.added_by) order by s.added_at desc) from public.shared_titles s where s.group_id = g), '[]'),
     'tonight', (select public.night(r.id) from public.rounds r where r.group_id = g and r.step <> 'done'),

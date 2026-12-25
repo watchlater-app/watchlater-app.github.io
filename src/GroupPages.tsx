@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useAuth, type SeatColor } from './auth'
+import { useAuth, type Profile } from './auth'
 import { ME, titles } from './data'
 import { Door, Seat } from './Door'
 import { call, inviteLink, recent, useAct, useGroups, type GroupState, type Night } from './groups'
@@ -49,18 +49,18 @@ export function NewGroup() {
 }
 
 /** A glass ticket with ten seats. The empty ones are really empty. */
-function GroupTicket({ name, top, people, me: mine = false }: { name: string; top: string; people: { name: string; color: SeatColor }[]; me?: boolean }) {
+function GroupTicket({ name, top, people, me: mine = false }: { name: string; top: string; people: Profile[]; me?: boolean }) {
   const { me } = useAuth()
   const taken = [...people, ...(mine && me ? [me] : [])]
   return (
     <div className="seat-ticket four ten glass" aria-hidden="true">
       <div><small>{top}</small><strong>{name}</strong></div>
-      <div className="stub">{Array.from({ length: 10 }, (_, i) => <Seat key={i} name={taken[i]?.name} color={taken[i]?.color} />)}</div>
+      <div className="stub">{Array.from({ length: 10 }, (_, i) => <Seat key={i} who={taken[i]} />)}</div>
     </div>
   )
 }
 
-interface Info { name: string; full: boolean; people: { name: string; color: SeatColor }[] }
+interface Info { name: string; full: boolean; people: Profile[] }
 
 export function Invite() {
   const code = useParams().code ?? ''

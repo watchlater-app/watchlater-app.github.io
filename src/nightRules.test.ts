@@ -4,7 +4,7 @@ import type { GroupState, Night, Seat } from './groups'
 import { listNames, part, standing } from './nightRules'
 
 const t = (id: string): Title => ({ id, title: id.toUpperCase(), kind: 'Movie', genres: [], overview: '', poster: null, scene: null })
-const seat = (id: string, s: Partial<Seat> = {}): Seat => ({ id, name: id, color: 'amber', away: false, suggested: [], cut: null, voted: false, ballot: null, ...s })
+const seat = (id: string, s: Partial<Seat> = {}): Seat => ({ id, name: id, color: 'amber', face: 'cat', away: false, suggested: [], cut: null, voted: false, ballot: null, ...s })
 const night = (n: Partial<Night>): Night => ({ id: 'n', step: 'suggest', titles: [], seats: [], winner: null, tied: false, started: '', touched: '', decided: null, undo: false, movedBy: null, ...n })
 const club = { people: [ME, 'faith', 'ayman'].map((id) => ({ id, name: id, color: 'amber' })) } as GroupState
 const missing = (n: Night) => standing(club, n).missing.map((p) => p.id)

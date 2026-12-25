@@ -99,8 +99,17 @@ button { cursor: pointer; }
 .stars .on svg { fill: var(--accent); stroke: var(--accent); }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid var(--rule); }
 
-.avatar { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; color: #10141c; font-size: 0.75rem; font-weight: 750; flex: none; }
-:root[data-theme='light'] .avatar[style*='--accent'] { color: #fff; }
+.avatar { display: inline-block; width: 1.5rem; height: 1.5rem; border-radius: 50%; flex: none; vertical-align: middle; }
+.face { display: block; width: 100%; height: 100%; }
+.faces { border: 0; padding: 0; margin: 1.25rem 0 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.625rem; }
+.faces legend { padding: 0; margin-bottom: 0.5rem; font-size: 0.938rem; font-weight: 600; }
+.faces label { position: relative; max-width: 4rem; border-radius: 50%; cursor: pointer; transition: translate 160ms ease-out; }
+.faces input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.faces .face { border-radius: 50%; opacity: 0.72; transition: opacity 160ms, box-shadow 160ms; }
+.faces label:has(:checked) { translate: 0 -0.188rem; }
+.faces :checked ~ .face { opacity: 1; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
+.faces :focus-visible ~ .face { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
+.faces label:hover .face { opacity: 1; }
 .tag { font-size: 0.813rem; color: var(--accent); font-weight: 650; }
 .switch { margin-top: 1rem; cursor: pointer; }
 .switch small { display: block; color: var(--muted); font-size: 0.813rem; }
@@ -245,9 +254,9 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 .seat-ticket small { font-size: 0.875rem; font-weight: 600; }
 .seat-ticket strong { font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; }
 .seat-ticket .stub { width: var(--cut); margin: 0.75rem 0; display: grid; place-items: center; border-left: 2px dashed color-mix(in srgb, var(--text) 45%, transparent); }
-.seat { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--text) 65%, transparent); color: #10141c; font-size: 1.375rem; font-weight: 750; }
-.seat.taken { border-color: transparent; background-clip: border-box; }
-.seat > span { animation: stamp 200ms ease-out; }
+.seat { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--text) 65%, transparent); }
+.seat.taken { border: 0; }
+.seat > .face { animation: stamp 200ms ease-out; }
 .welcome .door-body { margin-top: auto; padding-top: 2rem; }
 .welcome > .wall { height: 32rem; }
 .welcome > .seat-ticket { margin-top: 11rem; rotate: -3deg; }
@@ -292,13 +301,16 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 .catch-up small, .edge-note { font-size: 0.875rem; font-weight: 600; }
 .catch-up strong { display: block; font-weight: 600; }
 .catch-up .btn { margin-top: 0.75rem; }
-.seats { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 0.875rem; margin-top: 0.75rem; }
-.seats li { display: grid; justify-items: center; gap: 0.25rem; min-width: 2.75rem; font-size: 0.813rem; color: var(--muted); }
+.seats { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem 0.25rem; margin-top: 0.75rem; }
+.seats li { display: grid; justify-items: center; gap: 0.25rem; min-width: 0; font-size: 0.813rem; color: var(--muted); }
 .seats li > span { position: relative; }
-.seats b { font-weight: 600; max-width: 4.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.seats .avatar { width: 2.25rem; height: 2.25rem; font-size: 1rem; }
+.seats b { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seats .avatar { width: 2.625rem; height: 2.625rem; }
 .seats .done b { color: var(--text); }
-.seats li:not(.done) .avatar { background: none !important; color: var(--text); border: 2px dashed color-mix(in srgb, var(--text) 55%, transparent); }
+.seats .sitter { transition: transform 480ms linear(0, 0.42 18%, 0.98 38%, 1.09 50%, 1.03 64%, 0.99 78%, 1); }
+.seats li:not(.done) .sitter { transform: translateY(26px); }
+.seats li:not(.done) .screen { fill: transparent !important; }
+.seats li:not(.done) .avatar { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 35%, transparent); }
 .seats .away { opacity: 0.6; }
 .seats .icon { position: absolute; right: -0.375rem; bottom: -0.25rem; width: 1.125rem; height: 1.125rem; padding: 0.125rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); stroke-width: 3.5; }
 .edge-note { position: relative; width: min(24rem, 100%); margin: 0 auto 0.75rem; text-align: center; }
@@ -308,7 +320,7 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 .ticket-stub b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .seat-ticket.ten { --notch: 7.75rem; }
 .seat-ticket.ten .stub { grid-template-columns: repeat(5, 1fr); gap: 0.375rem 0; align-content: center; }
-.seat-ticket.ten .seat { width: 2.75rem; height: 2.75rem; font-size: 1.125rem; }
+.seat-ticket.ten .seat { width: 2.75rem; height: 2.75rem; }
 .alone { display: grid; justify-items: center; text-align: center; padding-top: 1rem; }
 .alone .seat-ticket { width: min(24rem, 100%); rotate: -2deg; margin-bottom: 1.75rem; text-align: left; }
 .alone .actions { justify-content: center; }
@@ -367,3 +379,4 @@ p.who { margin-top: 0.625rem; min-height: 1.75rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.said, .problem { overflow-wrap: anywhere; }

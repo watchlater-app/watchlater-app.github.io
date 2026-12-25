@@ -1,3 +1,4 @@
+import type { FaceName } from './Face'
 // What a title is, the sample titles shown before someone logs in, and the sample friends.
 
 export type Art = 'sun' | 'rings' | 'slabs' | 'door' | 'waves' | 'dots'
@@ -60,15 +61,16 @@ export interface Friend {
   id: string
   name: string
   color: string
+  face: FaceName
 }
 
 export const ME = 'me'
 
 export const friends: Friend[] = [
-  { id: 'faith', name: 'Faith', color: '#e58f7b' },
-  { id: 'ayman', name: 'Ayman', color: '#7ca6c7' },
-  { id: 'ndaba', name: 'Ndaba', color: '#9cc29a' },
-  { id: 'salah', name: 'Salah', color: '#b9a5dc' },
+  { id: 'faith', name: 'Faith', color: '#e58f7b', face: 'curls' },
+  { id: 'ayman', name: 'Ayman', color: '#7ca6c7', face: 'headphones' },
+  { id: 'ndaba', name: 'Ndaba', color: '#9cc29a', face: 'hat' },
+  { id: 'salah', name: 'Salah', color: '#b9a5dc', face: 'moon' },
 ]
 
 /** What the sample friends suggest: five movies between them, all different from the round before. */
