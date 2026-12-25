@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { remember, type Title } from './data'
+import { readLast, saveLast } from './last'
 import { supabase } from './supabase'
 
 export type Status = 'pending' | 'watched'
@@ -37,7 +38,15 @@ export function useAccountList(id: string | undefined) {
     return () => clearTimeout(timer)
   }, [trouble, loaded])
 
-  const items = id && state?.owner === id ? state.items : {}
+  // Until the newest list arrives, last time's list stands in.
+  const last = useMemo(() => {
+    const list = id ? readLast('list', id) : undefined
+    if (list) remember(Object.values(list).map((x) => x.title))
+    return list
+  }, [id])
+  useEffect(() => { if (id && state?.owner === id) saveLast('list', id, state.items) }, [id, state])
+
+  const items = id ? (state?.owner === id ? state.items : last ?? {}) : {}
 
   function put(titleId: string, next: Item | null) {
     if (!id) return
@@ -59,5 +68,7 @@ export function useAccountList(id: string | undefined) {
     })
   }
 
-  return { items, loading: !!id && state?.owner !== id, trouble: id ? trouble : '', reload: load, put }
+  const loading = !!id && state?.owner !== id
+  /** While loading nothing can be changed. Blank means there isn't even an older list to show. */
+  return { items, loading, blank: loading && !last, trouble: id ? trouble : '', reload: load, put }
 }

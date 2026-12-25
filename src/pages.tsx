@@ -73,7 +73,7 @@ export function Home() {
         {s.pending.length ? (
           <Shelf>{s.pending.map((x) => <PosterLink key={x.id} t={x} />)}</Shelf>
         ) : (
-          <p className="empty">{s.loading ? 'Loading your list…' : 'Nothing waiting.'} <Link to="/search">Find something to watch</Link></p>
+          <p className="empty">{s.blank ? 'Loading your list…' : 'Nothing waiting.'} <Link to="/search">Find something to watch</Link></p>
         )}
       </section>
       {fromFriends.length > 0 && (
@@ -319,7 +319,7 @@ export function Me() {
       {id && <Friends id={id} />}
       {id && me && <section><h2>Your account</h2><AccountSettings me={me} /></section>}
       <h2>Watched</h2>
-      {s.watched.length ? <div className="grid">{s.watched.map((t) => <PosterLink key={t.id} t={t} note={stars(t) ? <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span> : 'Not rated'} />)}</div> : <p className="empty">{s.loading ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
+      {s.watched.length ? <div className="grid">{s.watched.map((t) => <PosterLink key={t.id} t={t} note={stars(t) ? <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span> : 'Not rated'} />)}</div> : <p className="empty">{s.blank ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
       <h2>Look</h2>
       <div className="chips" role="group" aria-label="Colours">
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as device', dark: 'Dark', light: 'Light' }[k]}</button>)}

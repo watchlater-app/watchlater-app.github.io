@@ -114,6 +114,7 @@ function useStoreValue() {
       pending: titlesWith('pending'),
       watched: titlesWith('watched'),
       loading: account.loading,
+      blank: account.blank,
       trouble: account.trouble,
       reload: account.reload,
       setStatus: (t: Title, status: Status | null) => put(t, status && { ...items[t.id], title: t, status }),
