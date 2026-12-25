@@ -70,7 +70,7 @@ export function Home() {
       <section>
         <h2>Your list</h2>
         {s.pending.length ? (
-          <Shelf>{s.pending.map((x) => <PosterLink key={x.id} t={x} note={giver(x) && <><Avatar id={giver(x)!.id} />From {giver(x)!.name}</>} />)}</Shelf>
+          <><Shelf>{s.pending.slice(0, FEW).map((x) => <PosterLink key={x.id} t={x} note={giver(x) && <><Avatar id={giver(x)!.id} />From {giver(x)!.name}</>} />)}</Shelf><Link className="btn stats-link" to="/list">See all {s.pending.length} to watch</Link></>
         ) : (
           <p className="empty">{s.blank ? 'Loading your list…' : 'Nothing waiting.'} <Link to="/search">Find something to watch</Link></p>
         )}
@@ -79,6 +79,8 @@ export function Home() {
   )
 }
 
+/** How many posters a row shows before "See all". */
+const FEW = 12
 /** How many postcards Home shows at once. */
 const SOME = 6
 
@@ -307,9 +309,16 @@ export function Me() {
       ) : (
         <div className="actions"><Link className="btn main" to="/join">Create account</Link><Link className="btn" to="/login">Log in</Link></div>
       )}
+      <section>
+        <h2>Watched</h2>
+        {s.watched.length ? (
+          <div className="shortcuts">
+            <Link className="scene-link" to="/list/watched"><Scene t={s.watched.find((t) => t.scene) ?? s.watched[0]!} /><span><b>{s.watched.length.toLocaleString('en')} {s.watched.length === 1 ? 'title' : 'titles'}</b><small>See everything you watched</small></span></Link>
+            {id && favourite && <Link className="scene-link" to="/stats"><Scene t={favourite} /><span><b>Your stats</b><small>{stars(favourite) ? `Top rated: ${favourite.title}` : 'What you watched, in numbers'}</small></span></Link>}
+          </div>
+        ) : <p className="empty">{s.blank ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
+      </section>
       {id && me && <section><h2>Your account</h2><AccountSettings me={me} /></section>}
-      <h2>Watched</h2>
-      {s.watched.length ? <div className="grid">{s.watched.map((t) => <PosterLink key={t.id} t={t} note={stars(t) ? <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span> : 'Not rated'} />)}</div> : <p className="empty">{s.blank ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
       <h2>Look</h2>
       <div className="chips" role="group" aria-label="Colours">
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as device', dark: 'Dark', light: 'Light' }[k]}</button>)}
@@ -318,7 +327,7 @@ export function Me() {
       <label className="line switch"><span>Hide plots<small>Descriptions stay closed until you open them</small></span><input type="checkbox" role="switch" checked={s.hidePlots} onChange={(e) => s.setLook({ hidePlots: e.target.checked })} /></label>
       <label className="line switch"><span>Less movement<small>Nothing slides or bounces</small></span><input type="checkbox" role="switch" checked={s.calm} onChange={(e) => s.setLook({ calm: e.target.checked })} /></label>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
-      <p className="empty">{id ? 'Only you can see your list and ratings. A friend only sees if you added or watched a movie they suggested.' : 'Without an account, your list is saved only in this browser.'}</p>
+      <p className="empty">{id ? 'Only you can see your list and ratings. A friend only sees if you added or watched something they suggested, and your stats if you open them.' : 'Without an account, your list is saved only in this browser.'}</p>
       <p className="credit"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" />Posters and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </>
   )

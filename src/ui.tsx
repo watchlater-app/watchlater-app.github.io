@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { type CSSProperties, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { seatColors, useAuth, type Profile } from './auth'
 import { image, look, ME, type Art, type Title } from './data'
@@ -88,12 +88,23 @@ export function facts(t: Title) {
   return [t.year, length].filter(Boolean).join(', ')
 }
 
-export function PosterLink({ t, note }: { t: Title; note?: ReactNode }) {
+export function PosterLink({ t, note, big }: { t: Title; note?: ReactNode; big?: boolean }) {
   return (
-    <Link className="poster-link" to={`/title/${t.id}`}>
+    <Link className={`poster-link ${big ? 'big' : ''}`} to={`/title/${t.id}`}>
       <Poster t={t} />
       {note && <span className="poster-note">{note}</span>}
     </Link>
+  )
+}
+
+/** A few posters held like cards, the best one in front. */
+export function Fan({ items }: { items: Title[] }) {
+  // The best goes in the middle, the next ones to its right and left.
+  const order = items.slice(0, 5).map((t, i) => ({ t, spot: Math.ceil(i / 2) * (i % 2 ? 1 : -1), depth: 5 - i }))
+  return (
+    <div className="fan">
+      {order.sort((a, b) => a.spot - b.spot).map(({ t, spot, depth }) => <Link key={t.id} to={`/title/${t.id}`} aria-label={t.title} style={{ '--spot': spot, zIndex: depth } as CSSProperties}><Poster t={t} bare /></Link>)}
+    </div>
   )
 }
 

@@ -7,7 +7,9 @@ import './styles.css'
 import { AuthProvider, useAuth } from './auth'
 import { Forgot, Join, Login, Welcome } from './Door'
 import { FriendsPage, Home, Me, Search, TitlePage } from './pages'
+import { Library } from './Library'
 import { PeopleProvider, usePeople } from './people'
+import { StatsPage } from './Stats'
 import { StoreProvider, useStore } from './store'
 import { Icon } from './ui'
 
@@ -15,11 +17,12 @@ const nav = [['/', 'home', 'Home'], ['/search', 'search', 'Search'], ['/friends'
 
 function App() {
   const { pathname } = useLocation()
-  const { ready, me, guest } = useAuth()
+  const { ready, me, id, guest } = useAuth()
   const asking = usePeople().circle?.requests.length ?? 0
   const { trouble, loading, reload } = useStore()
   useEffect(() => {
-    window.scrollTo(0, 0)
+    // At once: a page that is still loading would stop a slow scroll halfway.
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname])
   if (!ready) return null
   if (!me && (!guest || /^\/(join|login|forgot)/.test(pathname))) {
@@ -42,6 +45,8 @@ function App() {
           <Route path="/search" element={<Search />} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/me" element={<Me />} />
+          <Route path="/list/:which?" element={<Library />} />
+          {id && <Route path="/stats/:id?" element={<StatsPage me={id} />} />}
           <Route path="/title/:id" element={<TitlePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { alertsAreOn, canAlert, turnOffAlerts, turnOnAlerts } from './alerts'
 import { seatColors } from './auth'
 import { Face } from './Face'
 import { FindById } from './FindById'
@@ -57,7 +59,7 @@ export function Friends({ id }: { id: string }) {
           {face(p)}
           {removing === p.id
             ? <span className="pair"><button className="btn danger" onClick={() => end(p)}>Remove {p.name}</button><button className="btn" onClick={() => setRemoving('')}>Keep</button></span>
-            : <button className="btn" aria-label={`Remove ${p.name}`} onClick={() => setRemoving(p.id)}>Remove</button>}
+            : <span className="pair">{p.stats_open && <Link className="btn" to={`/stats/${p.id}`} aria-label={`${p.name}'s stats`}>Stats</Link>}<button className="btn" aria-label={`Remove ${p.name}`} onClick={() => setRemoving(p.id)}>Remove</button></span>}
         </div>
       ))}
       <Sent />
@@ -70,6 +72,31 @@ export function Friends({ id }: { id: string }) {
         </div>
       )}
       <FindById onChange={load} />
+      <Alerts />
+    </>
+  )
+}
+
+/** A message on this device when a friend suggests something. Off until someone wants it. */
+function Alerts() {
+  const [on, setOn] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  useEffect(() => { alertsAreOn().then(setOn, () => {}) }, [])
+  async function turn(want: boolean) {
+    setBusy(true)
+    setProblem(want ? await turnOnAlerts() ?? '' : '')
+    if (!want) await turnOffAlerts().catch(() => {})
+    setOn(await alertsAreOn().catch(() => false))
+    setBusy(false)
+  }
+  return (
+    <>
+      <h2>Alerts</h2>
+      {canAlert
+        ? <label className="line switch"><span>Tell me when a friend suggests something<small>On this device, even when WatchLater is closed</small></span><input type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => turn(e.target.checked)} /></label>
+        : <p className="empty">This browser can't show alerts. On an iPhone or iPad, add WatchLater to your Home Screen and open it from there.</p>}
+      {problem && <p className="problem" role="alert">{problem}</p>}
     </>
   )
 }
