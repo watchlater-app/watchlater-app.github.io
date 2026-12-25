@@ -1,31 +1,41 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Friends } from './Friends'
 import { byId, friends, groupName, ME, titles, type Title } from './data'
+import { useAuth } from './auth'
 import { useStore } from './store'
 import { Table } from './Table'
 import { Ticket } from './Ticket'
 import { candidates } from './vote'
-import { Avatar, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars } from './ui'
+import { Avatar, Glow, Icon, People, person, Poster, PosterLink, Scene, SceneLink, Stars, Wall } from './ui'
 
 const everyone = [ME, ...friends.map((f) => f.id)]
-const suggested = candidates(Object.fromEntries(friends.map((f) => [f.id, f.suggests]))).map(byId).filter((t): t is Title => !!t)
 
 function names(ids: string[]) {
   const n = ids.map((id) => person(id).name)
   return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]
 }
 
-const suggestedBy = (id: string) => friends.filter((f) => f.suggests.includes(id)).map((f) => f.id)
 const voteButton = { suggest: 'Join the vote', cut: 'Finish your vote', vote: 'Finish your vote', result: "See tonight's ticket" }
 
 export function Home() {
   const s = useStore()
-  const [focus, setFocus] = useState(suggested[0]!)
+  const suggested = candidates(s.picks).map(byId).filter((t): t is Title => !!t)
+  const suggestedBy = (id: string) => friends.filter((f) => s.picks[f.id]!.includes(id)).map((f) => f.id)
+  const [at, setAt] = useState(0)
+  const [touched, setTouched] = useState(false)
   // The posters are dealt onto the table once per visit, not every time Home opens.
   const [deal] = useState(() => !sessionStorage.getItem('dealt'))
   useEffect(() => sessionStorage.setItem('dealt', '1'), [])
   const winner = byId(s.vote.winner ?? '')
-  const t = winner ?? focus
+  const t = winner ?? suggested[at % suggested.length]!
+  // The background moves on by itself until someone picks a poster.
+  const still = touched || !!winner || matchMedia('(prefers-reduced-motion: reduce)').matches
+  useEffect(() => {
+    if (still) return
+    const timer = setInterval(() => { if (!document.hidden) setAt((n) => n + 1) }, 6000)
+    return () => clearInterval(timer)
+  }, [still])
   const fans = suggestedBy(t.id)
   const waiting = titles.filter((x) => s.status[x.id] === 'pending')
   const fromFriends = s.group.filter((g) => g.by !== ME && !s.status[g.id])
@@ -40,8 +50,8 @@ export function Home() {
           <h1>{winner ? 'Tonight is decided' : 'What are we watching tonight?'}</h1>
           {winner ? <Ticket t={winner} vote={s.vote} /> : (
             <>
-              <Table className={deal ? 'deal' : ''} items={suggested} chosen={[t.id]} by={suggestedBy} onPick={setFocus} label="Suggested for tonight" />
-              <p className="who" aria-live="polite"><People ids={fans} /><span>{names(fans)} picked <Link to={`/title/${t.id}`}>{t.title}</Link></span></p>
+              <Table className={deal ? 'deal' : ''} items={suggested} chosen={[t.id]} by={suggestedBy} onPick={(x) => { setTouched(true); setAt(suggested.indexOf(x)) }} label="Suggested for tonight" />
+              <p className="who" aria-live={touched ? 'polite' : 'off'}><People ids={fans} /><span>{names(fans)} picked <Link to={`/title/${t.id}`}>{t.title}</Link></span></p>
             </>
           )}
           <Link className="btn main wide" to="/vote">{voteButton[s.vote.step]}</Link>
@@ -143,14 +153,11 @@ export function TitlePage() {
 export function Group() {
   const s = useStore()
   const shared = s.group.map((g) => byId(g.id)).filter((t): t is Title => !!t)
-  const source = shared.length ? shared : titles
-  // Shift each row so the same poster never sits under itself.
-  const wall = Array.from({ length: 18 }, (_, i) => source[(i + Math.floor(i / 6) * 2) % source.length]!)
   return (
     <>
       <Glow t={shared[0]} />
       <section className="hero group-hero">
-        <div className="wall" aria-hidden="true"><div>{wall.map((t, i) => <Poster key={i} t={t} bare />)}</div></div>
+        <Wall items={shared.length ? shared : titles} />
         <div className="hero-text">
           <h1>{groupName}</h1>
           <p className="who"><People ids={everyone} /><span>{names(everyone)}</span></p>
@@ -174,12 +181,19 @@ export function Group() {
 
 export function Me() {
   const s = useStore()
+  const { id, me, email, logOut } = useAuth()
   const watched = titles.filter((t) => s.status[t.id] === 'watched')
   const favourite = [...watched].sort((a, b) => (s.ratings[b.id] ?? 0) - (s.ratings[a.id] ?? 0))[0]
   return (
     <>
       <Glow t={favourite} />
-      <h1>You</h1>
+      <h1>{me?.name ?? 'You'}</h1>
+      {me ? (
+        <div className="line account"><span className="who"><Avatar id={ME} />{email}</span><button className="btn" onClick={logOut}>Log out</button></div>
+      ) : (
+        <div className="actions"><Link className="btn main" to="/join">Create account</Link><Link className="btn" to="/login">Log in</Link></div>
+      )}
+      {id && <Friends id={id} />}
       <h2>Watched</h2>
       {watched.length ? <div className="grid">{watched.map((t) => <PosterLink key={t.id} t={t} note={s.ratings[t.id] ? <span className="gold" role="img" aria-label={`${s.ratings[t.id]} of 5 stars`}>{'★'.repeat(s.ratings[t.id]!)}</span> : 'Not rated'} />)}</div> : <p className="empty">Titles you've seen will show up here.</p>}
       <h2>Look</h2>
@@ -187,7 +201,7 @@ export function Me() {
         {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as phone', dark: 'Dark', light: 'Light' }[k]}</button>)}
       </div>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
-      <p className="empty">This is a design preview with sample movies and friends. What you change is saved only in this browser.</p>
+      <p className="empty">The movies and the people in {groupName} are still samples. Your list is saved only in this browser for now.</p>
       <p className="credit"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" />Posters and pictures come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </>
   )
