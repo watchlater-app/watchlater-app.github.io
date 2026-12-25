@@ -17,13 +17,21 @@ interface Saved {
   solid: boolean
   /** The services they pay for. */
   services: string[]
-  text: 'normal' | 'large' | 'largest'
-  /** Less movement than the phone asks for. */
+  /** How big the words are: 1 is normal. */
+  text: number
+  /** Less movement than the device asks for. */
   calm: boolean
   hidePlots: boolean
 }
 
 const KEY = 'watchlater-preview-3'
+
+export const BIGGEST = 1.5
+/** Also reads the sizes that used to be three buttons. */
+export function textSize(saved: unknown): number {
+  const size = { normal: 1, large: 1.15, largest: 1.3 }[String(saved)] ?? Number(saved)
+  return Number.isFinite(size) ? Math.min(BIGGEST, Math.max(1, size)) : 1
+}
 
 const start: Saved = {
   list: {},
@@ -31,7 +39,7 @@ const start: Saved = {
   theme: 'system',
   solid: false,
   services: [],
-  text: 'normal',
+  text: 1,
   calm: false,
   hidePlots: false,
 }
@@ -42,6 +50,7 @@ const nextVisit = (s: Saved): Saved => ({ ...s, round: s.round + 1, pool: s.fres
 function load(): Saved {
   try {
     const s: Saved = { ...start, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    s.text = textSize(s.text)
     remember([...(s.pool ?? []), ...(s.fresh ?? [])])
     return nextVisit(s)
   } catch {
@@ -64,7 +73,7 @@ function useStoreValue() {
     if (s.theme === 'system') delete root.dataset.theme
     else root.dataset.theme = s.theme
     root.dataset.glass = s.solid ? 'off' : 'on'
-    root.dataset.text = s.text
+    root.style.setProperty('--type', String(s.text))
     root.dataset.calm = s.calm ? 'on' : 'off'
   }, [s])
 

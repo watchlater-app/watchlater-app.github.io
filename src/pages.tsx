@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Friends } from './Friends'
 import { byId, image, isReal, ME, titles, type Title } from './data'
 import { useAuth } from './auth'
-import { useStore } from './store'
+import { BIGGEST, useStore } from './store'
 import { Corridor, RoomHead, roomOf, rooms, type Room } from './Rooms'
 import { AccountSettings } from './Settings'
 import { Table } from './Table'
@@ -278,6 +278,30 @@ export function NoGroup() {
   )
 }
 
+/** The whole page grows while you drag. The slider stays where it is, though everything above it grows too. */
+function TextSize() {
+  const s = useStore()
+  function resize(slider: HTMLInputElement) {
+    const text = Number(slider.value) / 100
+    const top = slider.getBoundingClientRect().top
+    document.documentElement.style.setProperty('--type', String(text))
+    window.scrollBy({ top: slider.getBoundingClientRect().top - top, behavior: 'instant' })
+    s.setLook({ text })
+  }
+  const percent = Math.round(s.text * 100)
+  return (
+    <div className="text-size">
+      <label htmlFor="text-size">Text size <output htmlFor="text-size">{percent === 100 ? 'Normal' : `${percent}%`}</output></label>
+      <div>
+        <span aria-hidden="true">A</span>
+        <input id="text-size" type="range" min={100} max={BIGGEST * 100} step={5} value={percent} aria-valuetext={`${percent}%`}
+          onChange={(e) => resize(e.target)} />
+        <span aria-hidden="true">A</span>
+      </div>
+    </div>
+  )
+}
+
 export function Me() {
   const s = useStore()
   const { id, me, email, logOut } = useAuth()
@@ -298,13 +322,10 @@ export function Me() {
       {s.watched.length ? <div className="grid">{s.watched.map((t) => <PosterLink key={t.id} t={t} note={stars(t) ? <span className="gold" role="img" aria-label={`${stars(t)} of 5 stars`}>{'★'.repeat(stars(t))}</span> : 'Not rated'} />)}</div> : <p className="empty">{s.loading ? 'Loading your list…' : "Titles you've seen will show up here."}</p>}
       <h2>Look</h2>
       <div className="chips" role="group" aria-label="Colours">
-        {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as phone', dark: 'Dark', light: 'Light' }[k]}</button>)}
+        {(['system', 'dark', 'light'] as const).map((k) => <button key={k} aria-pressed={s.theme === k} onClick={() => s.setTheme(k)}>{{ system: 'Same as device', dark: 'Dark', light: 'Light' }[k]}</button>)}
       </div>
-      <h3>Text size</h3>
-      <div className="chips sizes" role="group" aria-label="Text size">
-        {(['normal', 'large', 'largest'] as const).map((k) => <button key={k} aria-pressed={s.text === k} onClick={() => s.setLook({ text: k })}><span aria-hidden="true">A</span>{{ normal: 'Normal', large: 'Large', largest: 'Largest' }[k]}</button>)}
-      </div>
-      <label className="line switch"><span>Hide plots<small>Descriptions stay closed until you tap them</small></span><input type="checkbox" role="switch" checked={s.hidePlots} onChange={(e) => s.setLook({ hidePlots: e.target.checked })} /></label>
+      <TextSize />
+      <label className="line switch"><span>Hide plots<small>Descriptions stay closed until you open them</small></span><input type="checkbox" role="switch" checked={s.hidePlots} onChange={(e) => s.setLook({ hidePlots: e.target.checked })} /></label>
       <label className="line switch"><span>Less movement<small>Nothing slides or bounces</small></span><input type="checkbox" role="switch" checked={s.calm} onChange={(e) => s.setLook({ calm: e.target.checked })} /></label>
       <label className="line switch"><span>Less transparency<small>Solid bars that are easier to read</small></span><input type="checkbox" role="switch" checked={s.solid} onChange={(e) => s.setSolid(e.target.checked)} /></label>
       <p className="empty">{id ? 'Your list and ratings are saved to your account. Only you can see them.' : 'Without an account, your list is saved only in this browser.'}</p>
