@@ -101,10 +101,8 @@ function useStoreValue() {
     function put(t: Title, next: Item | null) {
       if (id) return account.put(t.id, next)
       set((old) => {
-        const list = { ...old.list }
-        if (next) list[t.id] = next
-        else delete list[t.id]
-        return { ...old, list }
+        const { [t.id]: before, ...rest } = old.list
+        return { ...old, list: !next ? rest : before?.status === next.status ? { ...old.list, [t.id]: next } : { [t.id]: next, ...rest } }
       })
     }
 

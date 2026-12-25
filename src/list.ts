@@ -18,9 +18,15 @@ export function useAccountList(id: string | undefined) {
 
   const load = useCallback(async () => {
     if (!id) return
-    const { data, error } = await supabase.from('list_items').select('title, status, rating').order('added_at', { ascending: false })
-    if (owner.current !== id) return
-    if (error) return setTrouble("Couldn't load your list.")
+    // The database sends at most 1,000 at a time.
+    const data: { title: Title; status: Status; rating: number | null }[] = []
+    for (let more = true; more;) {
+      const part = await supabase.from('list_items').select('title, status, rating').order('changed_at', { ascending: false }).order('title_id').range(data.length, data.length + 999)
+      if (owner.current !== id) return
+      if (part.error) return setTrouble("Couldn't load your list.")
+      data.push(...part.data)
+      more = part.data.length === 1000
+    }
     const items: List = {}
     for (const row of data) items[row.title.id] = { title: row.title, status: row.status, rating: row.rating ?? undefined }
     remember(data.map((row) => row.title))
@@ -54,7 +60,8 @@ export function useAccountList(id: string | undefined) {
     const show = (item: Item | null | undefined) => setState((old) => {
       if (old?.owner !== id) return old
       const { [titleId]: _, ...rest } = old.items
-      return { owner: id, items: item ? (_ ? { ...old.items, [titleId]: item } : { [titleId]: item, ...rest }) : rest }
+      // New ones and ones that were just watched come first.
+      return { owner: id, items: item ? (_?.status === item.status ? { ...old.items, [titleId]: item } : { [titleId]: item, ...rest }) : rest }
     })
     show(next)
     queue.current = queue.current.then(async () => {
