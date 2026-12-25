@@ -2,9 +2,29 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FindById } from './FindById'
 import { useOnce, usePeople, type Person } from './people'
+import { Undo, type Answered } from './Postcard'
 import { Avatar, Icon, Poster } from './ui'
 
 const pretty = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`
+
+/** Someone who wants to be your friend. It waits here until you answer. */
+function Request({ p, onDone }: { p: Person; onDone: (x: Answered) => void }) {
+  const { accept, endFriend } = usePeople()
+  const { run, busy, problem } = useOnce()
+  return (
+    <div className="row-item request">
+      <Avatar id={p.id} />
+      <div>
+        <span><b className="two-lines">{p.name}</b><small>Wants to be your friend</small></span>
+        <div className="actions">
+          <button className="btn main" disabled={busy} aria-label={`Accept ${p.name}`} onClick={async () => { if (await run(() => accept(p))) onDone({ said: `You and ${p.name} are friends now.` }) }}>Accept</button>
+          <button className="btn" disabled={busy} aria-label={`Decline ${p.name}`} onClick={async () => { if (await run(() => endFriend(p))) onDone({ said: `You declined ${p.name}.` }) }}>Decline</button>
+        </div>
+        {problem && <p className="problem" role="alert">{problem}</p>}
+      </div>
+    </div>
+  )
+}
 
 /** Your friends, each with a page of their own, and your ID to add more. */
 export function Friends() {
@@ -12,6 +32,7 @@ export function Friends() {
   const { code = '', friends = [], requests = [], asked = [], received = [], sent = [] } = circle ?? {}
   const [said, setSaid] = useState('')
   const [copied, setCopied] = useState(false)
+  const [answered, setAnswered] = useState<Answered>()
 
   const { run, busy } = useOnce()
   const line = useRef<HTMLParagraphElement>(null)
@@ -36,17 +57,9 @@ export function Friends() {
       <h1>Friends</h1>
       {failed && <p className="problem">Couldn't load your friends. <button className="quiet inline" onClick={load}>Try again</button></p>}
       <p ref={line} tabIndex={-1} className="said" role="status">{said}</p>
-      {friends.length + asked.length + requests.length > 0 && (
+      {requests.length > 0 && <ul className="panel">{requests.map((p) => <li key={p.id}><Request p={p} onDone={setAnswered} /></li>)}</ul>}
+      {friends.length + asked.length > 0 && (
         <ul className="panel">
-          {requests.map((p) => (
-            <li key={p.id}>
-              <Link className="row-item" to="/notifications">
-                <Avatar id={p.id} />
-                <span><b className="two-lines">{p.name}</b><small className="gold-text">Wants to be your friend</small></span>
-                <span className="go"><Icon name="back" /></span>
-              </Link>
-            </li>
-          ))}
           {friends.map((p) => {
             const theirs = received.find((x) => x.who.id === p.id)
             const latest = theirs ?? sent.find((x) => x.who.id === p.id)
@@ -80,6 +93,7 @@ export function Friends() {
         </div>
       )}
       <FindById onChange={load} />
+      <Undo answered={answered} onDone={setAnswered} />
     </>
   )
 }

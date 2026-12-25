@@ -621,7 +621,7 @@ main > h1 { padding-right: 3.5rem; font-size: min(calc(2rem * var(--type)), max(
 
 /* Smaller cards on the notifications page */
 .post.small { gap: 0.75rem; margin-top: 0; }
-.small .postcard, .request { grid-template-columns: 4.5rem 1fr; gap: 1rem; padding: 1rem; align-items: start; border-radius: 1.25rem; background: var(--raised); border: 1px solid var(--edge); }
+.small .postcard { grid-template-columns: 4.5rem 1fr; gap: 1rem; padding: 1rem; align-items: start; border-radius: 1.25rem; background: var(--raised); border: 1px solid var(--edge); }
 .small .postcard { box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .small .postcard h2 { font-size: calc(1.125rem * var(--type)); }
 .small .postcard > a > .poster { box-shadow: none; border-radius: 0.625rem; }
@@ -672,3 +672,9 @@ main > h1 { padding-right: 3.5rem; font-size: min(calc(2rem * var(--type)), max(
 /* A long name is never cut in a list; the line under it is, after two lines */
 .row-item .two-lines { -webkit-line-clamp: 4; }
 .panel .row-item small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* A friend request: the buttons sit beside the name if there is room, under it if not */
+.request { align-items: flex-start; }
+.request > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; }
+.request > div > span { flex: 1 1 11rem; min-width: 0; }
+.request .actions { margin: 0; }
+.panel + .panel { margin-top: 0.875rem; }

@@ -16,7 +16,7 @@ self.addEventListener('push', (e) => {
       renotify: true,
       icon: './icon-512.png',
       ...(/^\/[\w-]+\.jpg$/.test(x.scene ?? '') && { image: `https://image.tmdb.org/t/p/w780${x.scene}` }),
-      data: known ? `#/title/${x.id}` : x.who ? '#/notifications' : '#/',
+      data: known ? `#/title/${x.id}` : x.who ? '#/friends' : '#/',
     }),
     // If the app is open somewhere, it shows the suggestion straight away.
     pages().then((all) => all.forEach((c) => c.postMessage({ news: true }))),
@@ -24,7 +24,7 @@ self.addEventListener('push', (e) => {
 })
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
-  const page = /^#\/(title\/(movie|tv)-\d+|notifications)?$/.test(e.notification.data ?? '') ? e.notification.data : '#/'
+  const page = /^#\/(title\/(movie|tv)-\d+|friends)?$/.test(e.notification.data ?? '') ? e.notification.data : '#/'
   e.waitUntil(pages().then(([app]) => {
     if (!app) return self.clients.openWindow(self.registration.scope + page)
     app.postMessage({ open: page })

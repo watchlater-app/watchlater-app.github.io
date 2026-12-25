@@ -11,7 +11,7 @@ import { FriendPage } from './FriendPage'
 import { FriendsPage, Home, Me, Search, TitlePage } from './pages'
 import { Library } from './Library'
 import { Bell, Notifications } from './Notifications'
-import { PeopleProvider } from './people'
+import { PeopleProvider, usePeople } from './people'
 import { StatsPage } from './Stats'
 import { StoreProvider, useStore } from './store'
 import { Icon } from './ui'
@@ -44,6 +44,8 @@ function App() {
   const { pathname } = useLocation()
   const { ready, me, id, guest, cut } = useAuth()
   const { trouble, loading, reload } = useStore()
+  /** People waiting for a yes or no. The number stays until each is answered. */
+  const asking = usePeople().circle?.requests.length ?? 0
   useEffect(() => {
     // At once: a page that is still loading would stop a slow scroll halfway.
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -82,7 +84,7 @@ function App() {
       </main>
       {trouble && <p className="problem toast" role="alert">{trouble} {loading && <button className="quiet inline" onClick={reload}>Try again</button>}</p>}
       <div className="fade" /><nav className="tabs glass" aria-label="Main">
-        {nav.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive || under(pathname) === to ? 'active' : '')}><Icon name={icon} />{label}</NavLink>)}
+        {nav.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive || under(pathname) === to ? 'active' : '')}><Icon name={icon} />{label}{to === '/friends' && asking > 0 && <span className="badge"><span aria-hidden="true">{asking > 99 ? '99+' : asking}</span><span className="sr">{asking === 1 ? '1 friend request' : `${asking} friend requests`}</span></span>}</NavLink>)}
       </nav>
     </>
   )

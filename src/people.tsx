@@ -126,7 +126,7 @@ function usePeopleValue() {
   // What came in, and what they have already looked at on this device.
   const waiting = useMemo(() => circle?.received.filter((x) => x.answer === 'new') ?? [], [circle])
   const news = useMemo(() => (circle ? newsOf(circle) : []), [circle])
-  const keys = useMemo(() => [...waiting.map((x) => `tip ${x.title.id} ${x.who.id}`), ...(circle?.requests ?? []).map((p) => `asks ${p.id}`), ...news.map((x) => x.key)], [circle, waiting, news])
+  const keys = useMemo(() => [...waiting.map((x) => `tip ${x.title.id} ${x.who.id}`), ...news.map((x) => x.key)], [waiting, news])
   const [looked, setLooked] = useState<{ owner: string; keys: string[] }>()
   const seen = useMemo(() => (looked && looked.owner === id ? looked.keys : id ? readLast('news', id) : undefined), [id, looked])
   const look = useCallback((all: string[]) => { if (id) { saveLast('news', id, all); setLooked({ owner: id, keys: all }) } }, [id])
@@ -151,7 +151,8 @@ function usePeopleValue() {
   const unseen = useMemo(() => (seen ? keys.filter((k) => !seen.includes(k)) : []), [keys, seen])
   const markSeen = useCallback(() => look(keys), [look, keys])
   // The number on the icon of the installed app.
-  useEffect(() => { (unseen.length ? navigator.setAppBadge?.(unseen.length) : navigator.clearAppBadge?.())?.catch(() => {}) }, [unseen.length])
+  const open = unseen.length + (circle?.requests.length ?? 0)
+  useEffect(() => { (open ? navigator.setAppBadge?.(open) : navigator.clearAppBadge?.())?.catch(() => {}) }, [open])
 
   return useMemo(() => ({
     circle,
