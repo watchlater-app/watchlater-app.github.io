@@ -1,0 +1,83 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { friends, ME, type Art, type Title } from './data'
+
+const paths: Record<string, string> = {
+  home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
+  group: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.4-3.6 3-6 6.5-6s6.100 2.400 6.500 6M16 4.500a3.300 3.300 0 0 1 0 6.200M18 14.500c2 .8 3.200 2.700 3.500 5.500',
+  me: 'M12 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.6-4 3.500-6.500 7.500-6.500s6.900 2.500 7.500 6.500',
+  back: 'M15 5l-7 7 7 7',
+  plus: 'M12 5v14M5 12h14',
+  eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400z',
+  check: 'M5 12.500l4.500 4.500L19 7.500',
+}
+
+export function Icon({ name }: { name: string }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={paths[name]} />
+    </svg>
+  )
+}
+
+function Shapes({ art, c }: { art: Art; c: [string, string, string] }) {
+  const [, b, d] = c
+  switch (art) {
+    case 'sun':
+      return (<><circle cx="100" cy="118" r="58" fill={b} /><path d="M0 172h200v128H0z" fill={d} /><path d="M58 172v-46h22v-22h40v22h22v46z" fill={d} /></>)
+    case 'rings':
+      return (<>{[92, 72, 52].map((r, i) => <circle key={r} cx="100" cy="120" r={r} fill="none" stroke={i === 1 ? d : b} strokeWidth={i === 1 ? 7 : 3} />)}<ellipse cx="100" cy="120" rx="120" ry="7" fill={b} opacity=".75" /></>)
+    case 'slabs':
+      return (<g transform="rotate(-24 100 120)">{[0, 1, 2, 3, 4].map((i) => <rect key={i} x={-60 + i * 66} y={-40 + i * 12} width={i % 2 ? 14 : 34} height="260" fill={i % 2 ? d : b} />)}</g>)
+    case 'door':
+      return (<>{[0, 1, 2, 3].map((i) => <rect key={i} x={24 + i * 21} y={28 + i * 26} width={152 - i * 42} height={214 - i * 40} fill={i % 2 ? d : b} opacity={i === 3 ? 1 : 0.35 + i * 0.2} />)}</>)
+    case 'waves':
+      return (<><circle cx="142" cy="72" r="27" fill={d} />{[0, 1, 2].map((i) => <path key={i} d={`M0 ${128 + i * 46}q50 -44 100 0t100 0V300H0z`} fill={i === 1 ? d : b} opacity={0.5 + i * 0.22} />)}</>)
+    case 'dots':
+      return (<>{Array.from({ length: 48 }, (_, i) => <circle key={i} cx={14 + (i % 6) * 34.500} cy={18 + Math.floor(i / 6) * 30} r={3 + ((i * 7) % 13)} fill={i % 5 === 0 ? d : b} opacity={0.900 - Math.floor(i / 6) * 0.090} />)}</>)
+  }
+}
+
+/** A drawn stand-in for the real poster, until TMDB is connected. */
+export function Poster({ t, bare = false }: { t: Title; bare?: boolean }) {
+  return (
+    <div className="poster" style={{ background: t.colors[0], color: t.ink }}>
+      <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Shapes art={t.art} c={t.colors} /></svg>
+      {!bare && <span className="poster-name" style={{ background: `linear-gradient(transparent, ${t.colors[0]} 42%)` }}>{t.title}</span>}
+    </div>
+  )
+}
+
+export function PosterLink({ t, note }: { t: Title; note?: ReactNode }) {
+  return (
+    <Link className="poster-link" to={`/title/${t.id}`}>
+      <Poster t={t} />
+      <span className="poster-note">{note ?? `${t.year}, ${t.kind.toLowerCase()}`}</span>
+    </Link>
+  )
+}
+
+export function person(id: string) {
+  return id === ME ? { name: 'You', color: 'var(--accent)' } : friends.find((f) => f.id === id) ?? { name: 'Someone', color: 'var(--muted)' }
+}
+
+export function Avatar({ id }: { id: string }) {
+  const p = person(id)
+  return <span className="avatar" style={{ background: p.color }} title={p.name} aria-label={p.name} role="img">{p.name[0]}</span>
+}
+
+export function Stars({ value, onRate, label }: { value: number; onRate: (n: number) => void; label: string }) {
+  return (
+    <fieldset className="stars">
+      <legend className="sr">{label}</legend>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <label key={n} className={n <= value ? 'on' : ''}>
+          <input type="radio" name="stars" checked={n === value} onChange={() => onRate(n)} />
+          <span className="sr">{n} of 5</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z" /></svg>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
